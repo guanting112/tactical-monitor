@@ -13,7 +13,7 @@ struct PreviewHost {
         let path = CommandLine.arguments.count > 1 ? CommandLine.arguments[1] : "dist/TacticalMonitor.saver"
         guard let bundle = Bundle(path: path), bundle.load(),
               let cls = bundle.principalClass as? ScreenSaverView.Type else {
-            FileHandle.standardError.write("cannot load screen saver at \(path)\n".data(using: .utf8)!)
+            FileHandle.standardError.write(Data("cannot load screen saver at \(path)\n".utf8))
             exit(1)
         }
         let rect = NSRect(x: 0, y: 0, width: 1280, height: 800)

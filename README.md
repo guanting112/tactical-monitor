@@ -2,6 +2,15 @@
 
 # Tactical Monitor 統合戦術盤
 
+[![CI](https://github.com/guanting112/tactical-monitor/actions/workflows/ci.yml/badge.svg)](https://github.com/guanting112/tactical-monitor/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/guanting112/tactical-monitor)](https://github.com/guanting112/tactical-monitor/releases/latest)
+[![Downloads](https://img.shields.io/github/downloads/guanting112/tactical-monitor/total)](https://github.com/guanting112/tactical-monitor/releases)
+[![License: MIT](https://img.shields.io/github/license/guanting112/tactical-monitor)](LICENSE)
+![Platform: macOS 13+](https://img.shields.io/badge/platform-macOS%2013%2B-lightgrey?logo=apple)
+![Swift 5.10+](https://img.shields.io/badge/Swift-5.10%2B-F05138?logo=swift&logoColor=white)
+[![SwiftLint](https://img.shields.io/badge/lint-SwiftLint-4B32C3)](.swiftlint.yml)
+[![ShellCheck](https://img.shields.io/badge/lint-ShellCheck-4EAA25?logo=gnubash&logoColor=white)](.github/workflows/ci.yml)
+
 **An Evangelion-inspired system monitor screen saver for macOS.**
 
 It turns an idle Mac into a retro anime control-room console: amber bordered panels, a
@@ -182,6 +191,26 @@ Tested on macOS 27.2 with Swift 6.4 on Apple silicon (M4 Max). The Intel slice o
 build compiles but has not been run. The Metal shaders are compiled at
 run time, so the full Xcode is not required. The saver is ad-hoc signed, which is fine for a Mac
 that builds it itself.
+
+### Static analysis
+
+Every push and pull request runs three checks in GitHub Actions (`.github/workflows/ci.yml`):
+[SwiftLint](https://github.com/realm/SwiftLint) on the Swift sources,
+[ShellCheck](https://www.shellcheck.net) on the shell scripts, and a universal build. To run the
+linters locally:
+
+```sh
+brew install swiftlint shellcheck
+swiftlint lint --strict            # rules are in .swiftlint.yml
+shellcheck build.sh tools/*.sh
+```
+
+With only the Command Line Tools installed (no Xcode), SwiftLint cannot find SourceKit by itself;
+point it there:
+
+```sh
+DYLD_FRAMEWORK_PATH="$(xcode-select -p)/usr/lib" swiftlint lint --strict
+```
 
 ## Source layout
 

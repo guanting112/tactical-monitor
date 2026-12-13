@@ -1,0 +1,53 @@
+# SwiftLint: static analysis for the Swift sources.
+#   swiftlint lint --strict
+# With only the Command Line Tools installed (no Xcode), SwiftLint cannot find SourceKit by itself:
+#   DYLD_FRAMEWORK_PATH="$(xcode-select -p)/usr/lib" swiftlint lint --strict
+included:
+  - saver
+  - tools
+
+# The drawing code is dense on purpose: short names for coordinates and colours (x, y, w, h, P.amber),
+# long layout functions and wide rows of numbers. These rules judge size and naming, not correctness.
+disabled_rules:
+  - identifier_name
+  - type_name
+  - line_length
+  - file_length
+  - type_body_length
+  - function_body_length
+  - function_parameter_count
+  - cyclomatic_complexity
+  - large_tuple
+  - trailing_comma
+
+# Extra checks that find real mistakes rather than style.
+opt_in_rules:
+  - array_init
+  - closure_spacing
+  - collection_alignment
+  - contains_over_filter_count
+  - contains_over_first_not_nil
+  - contains_over_range_nil_comparison
+  - discouraged_object_literal
+  - empty_collection_literal
+  - empty_count
+  - empty_string
+  - explicit_init
+  - fatal_error_message
+  - first_where
+  - flatmap_over_map_reduce
+  - identical_operands
+  - implicitly_unwrapped_optional
+  - last_where
+  - legacy_multiple
+  - lower_acl_than_parent
+  - overridden_super_call
+  - prohibited_super_call
+  - reduce_into
+  - redundant_nil_coalescing
+  - redundant_type_annotation
+  - sorted_first_last
+  - toggle_bool
+  - unowned_variable_capture
+  - weak_delegate
+  - yoda_condition

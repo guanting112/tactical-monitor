@@ -424,7 +424,7 @@ final class Dashboard {
                 let col = s < lit ? (hotCore ? P.alert : P.mint) : (s >= 8 ? Color(hex: 0x180808) : P.unlit)
                 c.fill(R(x, y, bw, sh), col)
             }
-            if bw * c.k >= 9 || i % 2 == 0 {
+            if bw * c.k >= 9 || i.isMultiple(of: 2) {
                 c.text(String(format: "%02d", i), x + bw / 2, top + barsH + 17, .bold, 12.5,
                        hotCore ? P.alert : P.muted, align: .center, track: 0.04)
             }
@@ -689,7 +689,7 @@ final class Dashboard {
         let ay = p.maxY + 1
         for d in stride(from: -180, through: 180, by: 45) {
             let x = p.x + p.w * (0.5 + Double(d) / 360 * (2 * Double.pi / span))
-            let major = d % 90 == 0
+            let major = d.isMultiple(of: 90)
             c.vline(x, ay, ay + (major ? 7 : 4), P.ink)
             if major {
                 c.text(d == 0 ? "0°" : String(format: "%+d°", d), x, ay + 21, .bold, 11.5, P.ink, align: .center, track: 0.04)
@@ -757,7 +757,7 @@ final class Dashboard {
             // rulers
             var y = area.y + 6
             while y < area.maxY {
-                let long = Int((y - area.y) / 8) % 5 == 0
+                let long = Int((y - area.y) / 8).isMultiple(of: 5)
                 c.hline(area.x + 5, area.x + (long ? 15 : 10), y, P.mint.a(0.55))
                 c.hline(area.maxX - (long ? 15 : 10), area.maxX - 5, y, P.mint.a(0.55))
                 y += 8

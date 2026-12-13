@@ -1,0 +1,48 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  shellcheck:
+    name: ShellCheck
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Lint the shell scripts
+        run: shellcheck build.sh tools/*.sh
+
+  swiftlint:
+    name: SwiftLint
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install SwiftLint if the runner lacks it
+        run: command -v swiftlint >/dev/null || brew install swiftlint
+      - name: Lint the Swift sources
+        run: swiftlint lint --strict --reporter github-actions-logging
+
+  build:
+    name: Build
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Show the toolchain
+        run: swift --version
+      - name: Build the universal saver
+        run: ./build.sh release
+      - name: Type-check the tools
+        run: |
+          ENGINE=(saver/Stats.swift saver/Canvas.swift saver/Dashboard.swift saver/Renderer.swift saver/Shaders.swift)
+          swiftc -typecheck -parse-as-library tools/PreviewHost.swift
+          swiftc -typecheck -parse-as-library "${ENGINE[@]}" tools/render.swift
+          swiftc -typecheck -parse-as-library "${ENGINE[@]}" tools/cover.swift

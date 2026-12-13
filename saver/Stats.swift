@@ -246,7 +246,7 @@ final class Sampler {
         }
         prevNet = now
         prevNetTime = time
-        tel.netIface = active.sorted().first?.uppercased() ?? "OFFLINE"
+        tel.netIface = active.min()?.uppercased() ?? "OFFLINE"
     }
 
     private func samplePower() {
