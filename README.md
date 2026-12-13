@@ -21,9 +21,24 @@ characters, logos or proper names from any existing work.
 
 ## Install
 
-Requirements:
+Requires macOS 13 or later. Either download a build or compile it yourself.
 
-- macOS 13 or later
+### Download
+
+1. Get `TacticalMonitor-<version>.zip` from the
+   [latest release](https://github.com/guanting112/tactical-monitor/releases/latest) and unzip it.
+2. The build is ad-hoc signed and not notarized, and macOS quarantines anything downloaded, so
+   clear the quarantine flag first:
+   ```sh
+   xattr -dr com.apple.quarantine ~/Downloads/TacticalMonitor.saver
+   ```
+3. Double-click `TacticalMonitor.saver` and let System Settings install it.
+
+The download is a universal binary (Apple silicon and Intel). If you would rather not run a
+binary that Apple has not checked, build from source instead.
+
+### Build from source
+
 - Xcode Command Line Tools (Swift 5.10 or later). The full Xcode is not needed:
   ```sh
   xcode-select --install
@@ -36,12 +51,14 @@ cd tactical-monitor
 ./build.sh install
 ```
 
-Then open System Settings → Screen Saver and pick **Tactical Monitor** under "Other".
+Either way, open System Settings → Screen Saver and pick **Tactical Monitor** under "Other".
 How long the Mac waits before starting it is set in System Settings → Lock Screen.
 
 Because the saver is compiled on your own Mac, there is no "unverified developer" warning.
 
 ## Update
+
+With a downloaded build, install the new release over the old one. From source:
 
 ```sh
 git pull
@@ -101,6 +118,7 @@ CPU is critical its warning stripes turn red and start moving, and its label cha
 ./build.sh            # build only -> dist/TacticalMonitor.saver
 ./build.sh install    # build and install to ~/Library/Screen Savers
 ./build.sh preview    # build and play it in a window
+./build.sh release    # universal build, zipped as dist/TacticalMonitor-<version>.zip (the version is in saver/Info.plist)
 ```
 
 Environment variable for testing (only `./build.sh preview` reads it; System Settings does not):
@@ -131,7 +149,8 @@ sips -z 116 180 /tmp/thumb.png --out saver/thumbnail@2x.png
 sips -z 58 90 /tmp/thumb.png --out saver/thumbnail.png
 ```
 
-Tested on macOS 27.2 with Swift 6.4 on Apple silicon (M4 Max). The Metal shaders are compiled at
+Tested on macOS 27.2 with Swift 6.4 on Apple silicon (M4 Max). The Intel slice of the release
+build compiles but has not been run. The Metal shaders are compiled at
 run time, so the full Xcode is not required. The saver is ad-hoc signed, which is fine for a Mac
 that builds it itself.
 
