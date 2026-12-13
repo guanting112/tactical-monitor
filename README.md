@@ -4,8 +4,8 @@
 
 **An Evangelion-inspired system monitor screen saver for macOS.**
 
-It turns an idle Mac into a retro anime control-room console: amber bordered panels, a red
-seven-segment clock, mint segmented bars, a hex field, phase harmonics and a three-way consensus
+It turns an idle Mac into a retro anime control-room console: amber bordered panels, a
+seven-segment clock that changes colour with the state, mint segmented bars, a hex field, phase harmonics and a three-way consensus
 panel, all driven by live CPU, memory and network readings. Native Swift + Metal, no web view.
 
 ![Tactical Monitor in its nominal state](docs/screenshot.png)
@@ -93,7 +93,7 @@ rm -rf ~/Library/Screen\ Savers/TacticalMonitor.saver
 | Panel | Content |
 |-------|---------|
 | Header 統合監視盤 | Chip name, overall state (STANDBY / NOMINAL / CAUTION / CRITICAL) and a state plate (ALL GREEN / CAUTION / EMERGENCY) |
-| 現在時刻 Local time | Seven-segment clock (large hours and minutes, smaller seconds), date, CPU load band (IDLE / LOW / NORMAL / HIGH / DANGER) and the power source: 内部 INTERNAL when running on battery (with charge and time remaining), 外部 EXTERNAL on mains power or a desktop Mac |
+| 現在時刻 Local time | Seven-segment clock (large hours and minutes, smaller seconds) in the colour of the overall state: mint when nominal, yellow at CAUTION, red at CRITICAL. Also the date, CPU load band (IDLE / LOW / NORMAL / HIGH / DANGER) and the power source: 内部 INTERNAL when running on battery (with charge and time remaining), 外部 EXTERNAL on mains power or a desktop Mac |
 | CPU LOAD 負荷率 | Utilisation across all cores, split into user / system / idle |
 | MEMORY USED 使用率 | Memory in use, the same figure as "Memory Used" in Activity Monitor (app + wired + compressed) |
 | LOAD AVERAGE 平均負荷 | 1, 5 and 15 minute load averages |

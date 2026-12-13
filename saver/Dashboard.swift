@@ -71,7 +71,7 @@ final class Dashboard {
         let leftW = ((full - g) * 0.47).rounded()
         let rightX = m + leftW + g, rightW = full - leftW - g
         appear(c, t, 1)
-        clock(c, R(m, y1, leftW, h1), tel, t, now)
+        clock(c, R(m, y1, leftW, h1), tel, t, now, level)
         let tw = (rightW - g) / 2, th = (h1 - g) / 2
         let cpuCol = tel.cpuLevel == .critical ? P.alert : P.mint
         let memCol = tel.memLevel == .critical ? P.alert : P.accent
@@ -269,9 +269,27 @@ final class Dashboard {
         }
     }
 
-    private func clock(_ c: Canvas, _ r: R, _ tel: Telemetry, _ t: Double, _ now: Date) {
-        let red = P.alert, ghost = Color(hex: 0x1a0706)
-        c.fill(r, Color(hex: 0x070303))
+    /// Colours of the clock panel for one state: frame and text, lit segments, unlit segments, backdrop.
+    private struct ClockTint {
+        let base, lit, ghost, back: Color
+
+        init(_ level: Level) {
+            switch level {
+            case .nominal:
+                base = P.mint; lit = Color(hex: 0x74f7ad); ghost = Color(hex: 0x081a10); back = Color(hex: 0x030705)
+            case .caution:
+                base = P.yellow; lit = Color(hex: 0xffc21f); ghost = Color(hex: 0x1a1305); back = Color(hex: 0x070502)
+            case .critical:
+                base = P.alert; lit = P.hot; ghost = Color(hex: 0x1a0706); back = Color(hex: 0x070303)
+            }
+        }
+    }
+
+    /// The clock takes the colour of the overall state: mint, yellow, then red.
+    private func clock(_ c: Canvas, _ r: R, _ tel: Telemetry, _ t: Double, _ now: Date, _ level: Level) {
+        let tint = ClockTint(level)
+        let red = tint.base, ghost = tint.ghost, hot = tint.lit
+        c.fill(r, tint.back)
         c.frame(r, red, 2)
         c.fill(R(r.x, r.y, r.w, 12), red)
 
@@ -297,18 +315,18 @@ final class Dashboard {
         let dots = { (cx: Double, y: Double, hh: Double, rad: Double, lit: Bool) in
             for f in [0.3, 0.7] {
                 let yy = y + hh * f
-                c.disc(cx + (hh - hh * f) * 0.115, yy, rad, lit ? P.hot : ghost)
+                c.disc(cx + (hh - hh * f) * 0.115, yy, rad, lit ? hot : ghost)
             }
         }
-        seg7(c, x, top, bw, bh, h / 10, P.hot, ghost, "S7b"); x += bw + gap
-        seg7(c, x, top, bw, bh, h % 10, P.hot, ghost, "S7b"); x += bw
+        seg7(c, x, top, bw, bh, h / 10, hot, ghost, "S7b"); x += bw + gap
+        seg7(c, x, top, bw, bh, h % 10, hot, ghost, "S7b"); x += bw
         dots(x + colon / 2, top, bh, 7.5 * s, blink); x += colon
-        seg7(c, x, top, bw, bh, mi / 10, P.hot, ghost, "S7b"); x += bw + gap
-        seg7(c, x, top, bw, bh, mi % 10, P.hot, ghost, "S7b"); x += bw
+        seg7(c, x, top, bw, bh, mi / 10, hot, ghost, "S7b"); x += bw + gap
+        seg7(c, x, top, bw, bh, mi % 10, hot, ghost, "S7b"); x += bw
         dots(x + colon * 0.45, top + bh - sh, sh, 5.5 * s, true); x += colon * 0.9
         let st = top + bh - sh
-        seg7(c, x, st, sw, sh, se / 10, P.hot, ghost, "S7s"); x += sw + gap * 0.75
-        seg7(c, x, st, sw, sh, se % 10, P.hot, ghost, "S7s")
+        seg7(c, x, st, sw, sh, se / 10, hot, ghost, "S7s"); x += sw + gap * 0.75
+        seg7(c, x, st, sw, sh, se % 10, hot, ghost, "S7s")
 
         // load band strip
         let strip = R(x0, r.maxY - 16 - 42, room, 42)
@@ -320,26 +338,26 @@ final class Dashboard {
             let cell = R(strip.x + 3 + cw * Double(i), strip.y + 3, cw - 3, strip.h - 6)
             if i > 0 { c.fill(R(cell.x - 3, strip.y, 3, strip.h), red) }
             let on = i == band
-            c.text(names[i], cell.midX, cell.y + 17, .bold, 12, on ? P.hot : red.a(0.5), align: .center, track: 0.06)
-            c.fill(R(cell.x + 4, cell.maxY - 12, cell.w - 8, 8), on ? P.hot : red.a(0.13))
+            c.text(names[i], cell.midX, cell.y + 17, .bold, 12, on ? hot : red.a(0.5), align: .center, track: 0.06)
+            c.fill(R(cell.x + 4, cell.maxY - 12, cell.w - 8, 8), on ? hot : red.a(0.13))
         }
 
         // power source plates
         let internalOn = tel.hasBattery && tel.onBattery
         var note = tel.hasBattery ? String(format: "%.0f%%", tel.battery * 100) : ""
         if internalOn, let mins = tel.minutesLeft { note += String(format: " · %d:%02d", mins / 60, mins % 60) }
-        powerPlate(c, R(px, r.y + 30, pw, 76), "内部", "INTERNAL", active: internalOn, note: note)
+        powerPlate(c, R(px, r.y + 30, pw, 76), "内部", "INTERNAL", active: internalOn, note: note, tint)
         let midR = R(px, r.y + 114, pw, 42)
         c.frame(midR, red, 1.5)
         c.text("主電源供給システム", midR.x + 11, midR.y + 20, .mincho, 13.5, red, track: 0.02)
         c.text("MAIN ENERGY SUPPLY SYSTEM", midR.x + 11, midR.y + 33, .medium, 9.2, red, track: 0.07)
-        powerPlate(c, R(px, r.y + 164, pw, 76), "外部", "EXTERNAL", active: !internalOn, note: "")
+        powerPlate(c, R(px, r.y + 164, pw, 76), "外部", "EXTERNAL", active: !internalOn, note: "", tint)
     }
 
-    private func powerPlate(_ c: Canvas, _ r: R, _ jp: String, _ en: String, active: Bool, note: String) {
-        let col = active ? P.alert : P.alert.a(0.3)
+    private func powerPlate(_ c: Canvas, _ r: R, _ jp: String, _ en: String, active: Bool, note: String, _ tint: ClockTint) {
+        let col = active ? tint.base : tint.base.a(0.3)
         c.frame(r, col, active ? 2 : 1.5)
-        c.text(jp, r.x + 12, r.y + 43, .mincho, 34, active ? P.hot : col, track: 0.02)
+        c.text(jp, r.x + 12, r.y + 43, .mincho, 34, active ? tint.lit : col, track: 0.02)
         c.text(en, r.x + 13, r.y + 63, .medium, 13.5, col, track: 0.14)
         if active {
             let sw = 62.0
@@ -347,7 +365,7 @@ final class Dashboard {
             c.clipped(sr) {
                 var x = sr.x - sr.h
                 while x < sr.maxX {
-                    c.quad(x, sr.maxY, 13, 0, sr.h, -sr.h, P.hot)
+                    c.quad(x, sr.maxY, 13, 0, sr.h, -sr.h, tint.lit)
                     x += 26
                 }
             }
@@ -355,8 +373,8 @@ final class Dashboard {
         // battery charge (and time left while discharging), bottom right
         if !note.isEmpty {
             let nw = c.measure(note, .mono, 11) + 10
-            if active { c.fill(R(r.maxX - nw - 5, r.maxY - 21, nw, 16), Color(hex: 0x070303)) }
-            c.text(note, r.maxX - 10, r.maxY - 9, .mono, 11, active ? P.hot : col, align: .right)
+            if active { c.fill(R(r.maxX - nw - 5, r.maxY - 21, nw, 16), tint.back) }
+            c.text(note, r.maxX - 10, r.maxY - 9, .mono, 11, active ? tint.lit : col, align: .right)
         }
     }
 
