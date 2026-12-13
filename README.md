@@ -4,7 +4,6 @@
 
 [![CI](https://github.com/guanting112/tactical-monitor/actions/workflows/ci.yml/badge.svg)](https://github.com/guanting112/tactical-monitor/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/guanting112/tactical-monitor)](https://github.com/guanting112/tactical-monitor/releases/latest)
-[![Downloads](https://img.shields.io/github/downloads/guanting112/tactical-monitor/total)](https://github.com/guanting112/tactical-monitor/releases)
 [![License: MIT](https://img.shields.io/github/license/guanting112/tactical-monitor)](LICENSE)
 ![Platform: macOS 13+](https://img.shields.io/badge/platform-macOS%2013%2B-lightgrey?logo=apple)
 ![Swift 5.10+](https://img.shields.io/badge/Swift-5.10%2B-F05138?logo=swift&logoColor=white)
