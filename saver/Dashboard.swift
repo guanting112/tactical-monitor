@@ -26,7 +26,18 @@ enum P {
     static func level(_ l: Level) -> Color { l == .critical ? alert : l == .caution ? yellow : mint }
 }
 
+/// Colour themes. `mono` is the same picture turned black and white by the compositor
+/// (see `composite_fs`), so the palette above is shared.
+enum Theme: String, CaseIterable {
+    case original, mono
+
+    var title: String { self == .mono ? "Mono (black and white)" : "Original" }
+}
+
 final class Dashboard {
+    var theme = Theme.original
+    /// Text on an alarm plate: light on red, but dark once the red has become a mid grey.
+    private var onAlert: Color { theme == .mono ? P.dark : P.ink }
     private var lastT = -1.0
     private var cores: [Double] = []
     private var cpu = 0.0
@@ -209,7 +220,7 @@ final class Dashboard {
         let pr = R(rx - pw, py, pw, ph)
         if level == .critical {
             c.fill(pr, beat ? P.alert : P.alert.a(0.35))
-            c.text(word, pr.midX, pr.midY + 4.7, .bold, 13, beat ? P.ink : P.alert, align: .center, track: 0.1)
+            c.text(word, pr.midX, pr.midY + 4.7, .bold, 13, beat ? onAlert : P.alert, align: .center, track: 0.1)
         } else {
             plate(c, pr, word, col, filled: level == .caution, size: 13)
         }
@@ -800,7 +811,7 @@ final class Dashboard {
             let lvl = levels[i]
             c.poly(node.0, node.1, P.level(lvl))
             c.poly(node.0 + "s", node.1, P.accent, stroke: 2.5)
-            let tc = lvl == .critical ? P.ink : P.dark
+            let tc = lvl == .critical ? onAlert : P.dark
             c.text(node.2, node.4, node.5, .bold, 20, tc, align: .center, track: 0.04)
             c.text(node.3, node.4, node.5 + 17, .mono, 11, tc.a(0.85), align: .center, track: 0.1)
         }

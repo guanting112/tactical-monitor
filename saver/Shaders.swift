@@ -91,7 +91,7 @@ struct CompU {
     float glowNear;     // strength of the tight halation
     float glowFar;      // strength of the wide halation
     float flash;        // 0...1 red wash for the alarm
-    float _p;
+    float mono;         // 1 for the black-and-white theme
 };
 struct FSOut { float4 pos [[position]]; float2 uv; };
 
@@ -124,6 +124,13 @@ fragment float4 composite_fs(FSOut in [[stage_in]], constant CompU& u [[buffer(0
     // soft vignette
     float2 e = (px / u.viewport - 0.5) * float2(1.0, 1.1);
     col *= 1.0 - 0.38 * saturate((length(e) - 0.48) / 0.4);
+    if (u.mono > 0.5) {
+        // Black and white. Plain luminance would leave the reds and blues far dimmer than the
+        // greens, so it is blended with the brightest channel: saturated colours stay bright.
+        float luma = dot(col, float3(0.2126, 0.7152, 0.0722));
+        float peak = max(col.r, max(col.g, col.b));
+        col = float3(mix(luma, peak, 0.62));
+    }
     return float4(col, 1.0);
 }
 """

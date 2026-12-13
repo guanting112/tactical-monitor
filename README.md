@@ -56,6 +56,22 @@ How long the Mac waits before starting it is set in System Settings → Lock Scr
 
 Because the saver is compiled on your own Mac, there is no "unverified developer" warning.
 
+## Themes
+
+| Theme | |
+|-------|---|
+| **Original** | Amber, mint and red, as in the screenshots above. The default |
+| **Mono** | The same console in black and white |
+
+![Tactical Monitor in the Mono theme](docs/screenshot-mono.png)
+
+To switch, open System Settings → Screen Saver, select **Tactical Monitor** and click
+**Options…**. Pick a theme and click OK. A saver that is already running follows the change
+within a second or two.
+
+In Mono the states can no longer be told apart by colour, so read the words: the header shows
+NOMINAL, CAUTION or CRITICAL, and the alarm still blinks.
+
 ## Update
 
 With a downloaded build, install the new release over the old one. From source:
@@ -121,11 +137,14 @@ CPU is critical its warning stripes turn red and start moving, and its label cha
 ./build.sh release    # universal build, zipped as dist/TacticalMonitor-<version>.zip (the version is in saver/Info.plist)
 ```
 
-Environment variable for testing (only `./build.sh preview` reads it; System Settings does not):
+Environment variables for testing (only `./build.sh preview` reads them; System Settings does not):
 
-| Variable           | Effect |
-|--------------------|--------|
-| `MONITOR_DEMO=0.3` | Replaces the real readings with synthetic ones, from 0 (idle) to 1 (overloaded). `0.75` shows CAUTION, `1` shows the alarm |
+| Variable             | Effect |
+|----------------------|--------|
+| `MONITOR_DEMO=0.3`   | Replaces the real readings with synthetic ones, from 0 (idle) to 1 (overloaded). `0.75` shows CAUTION, `1` shows the alarm |
+| `MONITOR_THEME=mono` | Forces a theme (`original` or `mono`), whatever the Options sheet says |
+
+In the preview window, press `O` to open the saver's Options sheet.
 
 Offscreen PNG renderer (the same Metal pipeline as the screen saver):
 
@@ -144,6 +163,7 @@ The cover, the screenshots above and the thumbnails shown in System Settings (`s
 ./build.sh cover                                                  # -> docs/cover.png
 ./build.sh render --scale 1 --stress 0.3 --out docs/screenshot
 ./build.sh render --scale 1 --stress 1 --out docs/screenshot-alarm
+./build.sh render --scale 1 --stress 0.3 --theme mono --out docs/screenshot-mono
 ./build.sh render --scale 1 --w 1440 --h 928 --stress 0.35 --out /tmp/thumb
 sips -z 116 180 /tmp/thumb.png --out saver/thumbnail@2x.png
 sips -z 58 90 /tmp/thumb.png --out saver/thumbnail.png
@@ -156,11 +176,11 @@ that builds it itself.
 
 ## Source layout
 
-- `saver/TacticalMonitorView.swift`: the `ScreenSaverView`, with the CAMetalLayer, a 30 Hz timer and
-  the once-a-second sampling
+- `saver/TacticalMonitorView.swift`: the `ScreenSaverView`, with the CAMetalLayer, a 30 Hz timer,
+  the once-a-second sampling and the Options sheet
 - `saver/Stats.swift`: system sampling (`Sampler`), readings and state levels (`Telemetry`),
   synthetic data
-- `saver/Dashboard.swift`: the layout and every panel (`P` is the palette)
+- `saver/Dashboard.swift`: the layout and every panel (`P` is the palette, `Theme` the themes)
 - `saver/Canvas.swift`: the drawing layer. Each frame is drawn as a list of rectangles, lines and
   sprites; text and polygons are rasterised with Core Graphics into an atlas the first time they
   are used

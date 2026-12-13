@@ -15,12 +15,13 @@ private struct CompUniforms {
     var glowNear: Float
     var glowFar: Float
     var flash: Float
-    var _p: Float = 0
+    var mono: Float
 }
 
 /// Draws a `Canvas` quad list with Metal: quads -> scene texture -> halation -> composite.
 final class Renderer {
     let device: MTLDevice
+    var theme = Theme.original
     private let queue: MTLCommandQueue
     private let quadPipe: MTLRenderPipelineState
     private let compPipe: MTLRenderPipelineState
@@ -172,7 +173,7 @@ final class Renderer {
             let s = Float(target.width) / Float(max(1, g.width))
             var u = CompUniforms(viewport: SIMD2(Float(target.width), Float(target.height)),
                                  drift: SIMD2(Float(drift.x) * s, Float(drift.y) * s),
-                                 glowNear: 0.30, glowFar: 0.13, flash: Float(flash))
+                                 glowNear: 0.30, glowFar: 0.13, flash: Float(flash), mono: theme == .mono ? 1 : 0)
             enc.setRenderPipelineState(compPipe)
             enc.setFragmentBytes(&u, length: MemoryLayout<CompUniforms>.stride, index: 0)
             enc.setFragmentTexture(sceneTex, index: 0)

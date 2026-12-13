@@ -5,6 +5,9 @@ import ScreenSaver
 /// macOS screen saver: a control-room style system monitor (CPU, memory, clock), drawn with
 /// native Swift + Metal (no web view).
 ///
+/// The colour theme is chosen in the saver's Options sheet in System Settings and kept in
+/// `ScreenSaverDefaults`; MONITOR_THEME=original|mono overrides it (preview and testing).
+///
 /// Frames are driven by our own 30 Hz timer: legacyScreenSaver can treat the hosted view as hidden,
 /// so nothing here depends on display links or occlusion state. System statistics are sampled
 /// once a second on the main thread (a handful of host / sysctl calls).
@@ -20,6 +23,10 @@ final class TacticalMonitorView: ScreenSaverView {
     private var lastSample = -10.0
     /// MONITOR_DEMO=0...1 replaces the real readings with synthetic ones (preview and testing).
     private let demo = ProcessInfo.processInfo.environment["MONITOR_DEMO"].flatMap(Double.init)
+    private let forcedTheme = ProcessInfo.processInfo.environment["MONITOR_THEME"].flatMap(Theme.init(rawValue:))
+    private var theme = Theme.original
+    private var optionsSheet: NSWindow?
+    private var themePopup: NSPopUpButton?
     private var t0 = CACurrentMediaTime()
     private var needsRestart = true
     private var willStopObserver: NSObjectProtocol?
@@ -138,7 +145,10 @@ final class TacticalMonitorView: ScreenSaverView {
         if now - lastSample >= 1 {
             lastSample = now
             sampler.sample(at: now)
+            theme = storedTheme()    // the Options sheet may belong to another instance of the saver
         }
+        rd.theme = theme
+        dashboard.theme = theme
         var tel = sampler.tel
         var sampleAt = tel.sampleTime - t0
         if let demo {
@@ -182,6 +192,71 @@ final class TacticalMonitorView: ScreenSaverView {
 
     override func animateOneFrame() {}
 
-    override var hasConfigureSheet: Bool { false }
-    override var configureSheet: NSWindow? { nil }
+    // MARK: options
+
+    private static let themeKey = "theme"
+
+    private var defaults: UserDefaults? {
+        ScreenSaverDefaults(forModuleWithName: Bundle(for: TacticalMonitorView.self).bundleIdentifier ?? "local.tactical-monitor.saver")
+    }
+
+    private func storedTheme() -> Theme {
+        if let forcedTheme { return forcedTheme }
+        return defaults?.string(forKey: TacticalMonitorView.themeKey).flatMap(Theme.init(rawValue:)) ?? .original
+    }
+
+    override var hasConfigureSheet: Bool { true }
+
+    override var configureSheet: NSWindow? {
+        if optionsSheet == nil { optionsSheet = makeOptionsSheet() }
+        themePopup?.selectItem(at: Theme.allCases.firstIndex(of: storedTheme()) ?? 0)
+        return optionsSheet
+    }
+
+    private func makeOptionsSheet() -> NSWindow {
+        let label = NSTextField(labelWithString: "Theme:")
+        let popup = NSPopUpButton(frame: .zero, pullsDown: false)
+        popup.addItems(withTitles: Theme.allCases.map(\.title))
+        themePopup = popup
+        let cancel = NSButton(title: "Cancel", target: self, action: #selector(cancelOptions))
+        cancel.keyEquivalent = "\u{1b}"
+        let ok = NSButton(title: "OK", target: self, action: #selector(saveOptions))
+        ok.keyEquivalent = "\r"
+
+        let choice = NSStackView(views: [label, popup])
+        choice.spacing = 8
+        let buttons = NSStackView(views: [cancel, ok])
+        buttons.spacing = 10
+        let column = NSStackView(views: [choice, buttons])
+        column.orientation = .vertical
+        column.alignment = .trailing
+        column.spacing = 20
+        column.edgeInsets = NSEdgeInsets(top: 22, left: 24, bottom: 18, right: 24)
+
+        let sheet = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 340, height: 120), styleMask: [.titled],
+                             backing: .buffered, defer: true)
+        sheet.title = "Tactical Monitor"
+        sheet.isReleasedWhenClosed = false
+        sheet.contentView = column
+        sheet.setContentSize(column.fittingSize)
+        return sheet
+    }
+
+    @objc private func saveOptions() {
+        let index = themePopup?.indexOfSelectedItem ?? 0
+        let chosen = Theme.allCases.indices.contains(index) ? Theme.allCases[index] : .original
+        if let defaults {
+            defaults.set(chosen.rawValue, forKey: TacticalMonitorView.themeKey)
+            defaults.synchronize()
+        }
+        theme = storedTheme()
+        closeOptions()
+    }
+
+    @objc private func cancelOptions() { closeOptions() }
+
+    private func closeOptions() {
+        guard let sheet = optionsSheet else { return }
+        if let parent = sheet.sheetParent { parent.endSheet(sheet) } else { sheet.close() }
+    }
 }

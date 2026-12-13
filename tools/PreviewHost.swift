@@ -2,7 +2,8 @@ import AppKit
 import ScreenSaver
 
 /// Opens the built .saver in a resizable window, for checking it without System Settings.
-///   ./build.sh preview            (env: MONITOR_DEMO=0...1 shows synthetic readings, e.g. 1 for the alarm state)
+///   ./build.sh preview            (env: MONITOR_DEMO=0...1 shows synthetic readings, e.g. 1 for the alarm state;
+///                                  MONITOR_THEME=mono forces a theme; press O for the saver's Options sheet)
 @main
 struct PreviewHost {
     @MainActor
@@ -27,6 +28,11 @@ struct PreviewHost {
         view.startAnimation()
         NotificationCenter.default.addObserver(forName: NSWindow.willCloseNotification, object: win, queue: .main) { _ in
             exit(0)
+        }
+        NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
+            guard event.charactersIgnoringModifiers == "o", win.attachedSheet == nil, let sheet = view.configureSheet else { return event }
+            win.beginSheet(sheet)
+            return nil
         }
         app.activate(ignoringOtherApps: true)
         app.run()

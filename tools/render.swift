@@ -4,7 +4,7 @@ import ImageIO
 import UniformTypeIdentifiers
 
 /// Offscreen renderer: writes frames of the dashboard to PNG with the same Metal pipeline as the saver.
-///   monitor-render [--w 1512 --h 982 --scale 2] [--t 30] [--stress 0.3 --cores 16 | --live 10] [--frames 3 --step 0.5] --out /path/frame
+///   monitor-render [--w 1512 --h 982 --scale 2] [--t 30] [--stress 0.3 --cores 16 | --live 10] [--theme mono] [--frames 3 --step 0.5] --out /path/frame
 /// `--stress` (0 idle ... 1 overloaded) draws synthetic readings; `--live [seconds]` samples this Mac
 /// instead, once a second for that long (default 1).
 @main
@@ -33,6 +33,11 @@ struct RenderCLI {
         let dashboard = Dashboard()
         guard let renderer = Renderer() else { fatalError("no Metal device") }
         renderer.resize(geo)
+        if let name = opts["theme"] {
+            guard let theme = Theme(rawValue: name) else { fatalError("unknown theme \(name): use original or mono") }
+            renderer.theme = theme
+            dashboard.theme = theme
+        }
 
         var live: Sampler?
         if let secs = opts["live"] {
