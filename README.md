@@ -97,7 +97,7 @@ rm -rf ~/Library/Screen\ Savers/TacticalMonitor.saver
 
 | Panel | Content |
 |-------|---------|
-| Header 統合監視盤 | Chip name, overall state (STANDBY / NOMINAL / CAUTION / CRITICAL) and a state plate (ALL GREEN / CAUTION / EMERGENCY) |
+| Header 統合戦術盤 | Chip name, overall state (STANDBY / NOMINAL / CAUTION / CRITICAL) and a state plate (ALL GREEN / CAUTION / EMERGENCY) |
 | 現在時刻 Local time | Seven-segment clock (large hours and minutes, smaller seconds) in the colour of the overall state: mint when nominal, yellow at CAUTION, red at CRITICAL. Also the date, CPU load band (IDLE / LOW / NORMAL / HIGH / DANGER) and the power source: 内部 INTERNAL when running on battery (with charge and time remaining), 外部 EXTERNAL on mains power or a desktop Mac |
 | CPU LOAD 負荷率 | Utilisation across all cores, split into user / system / idle |
 | MEMORY USED 使用率 | Memory in use, the same figure as "Memory Used" in Activity Monitor (app + wired + compressed) |

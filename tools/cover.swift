@@ -49,7 +49,7 @@ struct Cover {
         c.frame(R(-30, 20, 1960, 960), P.border, 1.6)
         let x0 = 14.0, bw = 652.0
         hazard(c, R(x0, 104, bw, 24), P.yellow)
-        c.text("統合監視盤", x0, 196, .mincho, 48, P.accent, track: 0.06)
+        c.text("統合戦術盤", x0, 196, .mincho, 48, P.accent, track: 0.06)
         _ = plate(c, x0 + bw - c.measure("ALL GREEN", .bold, 25, track: 0.1) - 36, 154, "ALL GREEN", P.mint)
 
         var size = 190.0

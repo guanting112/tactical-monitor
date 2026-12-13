@@ -208,7 +208,7 @@ final class Dashboard {
         c.fill(r, P.surface)
         c.frame(r, P.borderSoft)
         var x = r.x + 18
-        x += c.text("統合監視盤", x, r.midY + 7.5, .mincho, 21, P.accent, track: 0.05) + 26
+        x += c.text("統合戦術盤", x, r.midY + 7.5, .mincho, 21, P.accent, track: 0.05) + 26
         c.text("UNIT \(tel.chip) · ACTIVE", x, r.midY + 5, .bold, 14.5, P.ink, track: 0.1)
 
         // right to left: state plate, then the segmented level indicator
