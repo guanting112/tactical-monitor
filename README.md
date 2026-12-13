@@ -1,0 +1,160 @@
+# Tactical Monitor
+
+A macOS screen saver that turns your Mac into a retro anime control-room console: amber bordered
+panels, a red seven-segment clock, mint segmented bars, a hex field and a three-way consensus
+panel, all driven by live CPU and memory readings. Native Swift + Metal, no web view.
+
+![Tactical Monitor in its nominal state](docs/screenshot.png)
+
+When the system is overloaded the whole board goes into alarm:
+
+![Tactical Monitor in its alarm state](docs/screenshot-alarm.png)
+
+The look follows the Original theme of [EVA-UI](https://www.ff.bio/ui/evangelion?theme=original)
+(palette, typography, component styling). Only the visual style is borrowed; nothing on screen
+uses characters, logos or proper names from any existing work.
+
+## Install
+
+Requirements:
+
+- macOS 13 or later
+- Xcode Command Line Tools (Swift 5.10 or later). The full Xcode is not needed:
+  ```sh
+  xcode-select --install
+  ```
+- Apple silicon or Intel. `build.sh` compiles for whatever this Mac is (Intel is untested).
+
+```sh
+git clone https://github.com/guanting112/tactical-monitor.git
+cd tactical-monitor
+./build.sh install
+```
+
+Then open System Settings → Screen Saver and pick **Tactical Monitor** under "Other".
+How long the Mac waits before starting it is set in System Settings → Lock Screen.
+
+Because the saver is compiled on your own Mac, there is no "unverified developer" warning.
+
+## Update
+
+```sh
+git pull
+./build.sh install
+killall legacyScreenSaver   # makes the system load the new build; "No matching processes" just means it was not running
+```
+
+## Uninstall
+
+```sh
+rm -rf ~/Library/Screen\ Savers/TacticalMonitor.saver
+```
+
+## What is on screen
+
+| Panel | Content |
+|-------|---------|
+| Header 統合監視盤 | Chip name, overall state (STANDBY / NOMINAL / CAUTION / CRITICAL) and a state plate (ALL GREEN / CAUTION / EMERGENCY) |
+| 現在時刻 Local time | Seven-segment clock (large hours and minutes, smaller seconds), date, CPU load band (IDLE / LOW / NORMAL / HIGH / DANGER) and the power source: 内部 INTERNAL when running on battery (with charge and time remaining), 外部 EXTERNAL on mains power or a desktop Mac |
+| CPU LOAD 負荷率 | Utilisation across all cores, split into user / system / idle |
+| MEMORY USED 使用率 | Memory in use, the same figure as "Memory Used" in Activity Monitor (app + wired + compressed) |
+| LOAD AVERAGE 平均負荷 | 1, 5 and 15 minute load averages |
+| UPTIME 稼働時間 | Time since boot, thermal state and swap in use |
+| PROCESSOR CORES 演算核 | One 10-segment bar per logical core with a red line at 80 %. A core at 85 % or more turns red. Below: user and system share |
+| MEMORY ALLOCATION 主記憶配分 | App, wired, compressed, cached files and free memory, memory pressure, swap, and the last 120 seconds of usage |
+| LOAD HISTORY 負荷履歴 | The last 120 seconds of CPU (amber), its system share (yellow) and memory usage (blue) |
+| LOAD FIELD 六角場 | The number of lit hexagons follows CPU utilisation, growing outwards from the centre |
+| TRIAD CONSENSUS 三層決議 | CPU, memory and thermal each cast a vote: a critical node votes 否決 (reject); the resolution passes with two or more 可決 (approve) |
+
+State levels (`Telemetry` in `saver/Stats.swift`):
+
+| Reading | CAUTION (yellow) | CRITICAL (red) |
+|---------|------------------|----------------|
+| CPU (mean of the last 3 seconds) | 60 % or more | 85 % or more |
+| Memory | system memory pressure: warning | system memory pressure: critical |
+| Thermal | `thermalState` serious | `thermalState` critical |
+
+When any reading is critical the board goes into alarm: the EMERGENCY plate in the header blinks
+every half second and the screen takes on a red wash. The hex field follows the CPU only: when the
+CPU is critical its warning stripes turn red and start moving, and its label changes to 負荷限界.
+
+- Readings are sampled once a second with `host_processor_info`, `host_statistics64`, `sysctl` and
+  `IOPowerSources`. None of them needs special permissions. A reading that cannot be obtained shows
+  as 0 or `--`; it never stops the screen saver.
+- There is no CPU figure during the first second (utilisation is the difference between two
+  samples), so the state reads STANDBY.
+- Panels switch on one after another each time the saver starts. After that the whole picture
+  shifts by a few points every 90 seconds to avoid image retention.
+- The layout is designed 1000 units tall and its width follows the screen: aspect ratios from 1.38
+  to 1.9 (3:2, 16:10, 16:9) are filled; narrower (4:3, portrait) and wider (21:9) screens are
+  centred with black bars.
+
+## Development
+
+```sh
+./build.sh            # build only -> dist/TacticalMonitor.saver
+./build.sh install    # build and install to ~/Library/Screen Savers
+./build.sh preview    # build and play it in a window
+```
+
+Environment variable for testing (only `./build.sh preview` reads it; System Settings does not):
+
+| Variable           | Effect |
+|--------------------|--------|
+| `MONITOR_DEMO=0.3` | Replaces the real readings with synthetic ones, from 0 (idle) to 1 (overloaded). `0.75` shows CAUTION, `1` shows the alarm |
+
+Offscreen PNG renderer (the same Metal pipeline as the screen saver):
+
+```sh
+./build.sh render --stress 0.3 --out /tmp/nominal                 # -> /tmp/nominal.png (synthetic readings)
+./build.sh render --stress 1 --scale 1 --out /tmp/alarm           # alarm state at 1x
+./build.sh render --live --out /tmp/live                          # this Mac's real readings right now
+./build.sh render --w 2560 --h 1440 --cores 8 --out /tmp/8core    # other screen sizes and core counts
+./build.sh render --t 0.9 --frames 5 --step 0.3 --out /tmp/boot   # the power-on sequence
+```
+
+The screenshots above and the thumbnails shown in System Settings (`saver/thumbnail.png`,
+`thumbnail@2x.png`) come from the renderer:
+
+```sh
+./build.sh render --scale 1 --stress 0.3 --out docs/screenshot
+./build.sh render --scale 1 --stress 1 --out docs/screenshot-alarm
+./build.sh render --scale 1 --w 1440 --h 928 --stress 0.35 --out /tmp/thumb
+sips -z 116 180 /tmp/thumb.png --out saver/thumbnail@2x.png
+sips -z 58 90 /tmp/thumb.png --out saver/thumbnail.png
+```
+
+Tested on macOS 27.2 with Swift 6.4 on Apple silicon (M4 Max). The Metal shaders are compiled at
+run time, so the full Xcode is not required. The saver is ad-hoc signed, which is fine for a Mac
+that builds it itself.
+
+## Source layout
+
+- `saver/TacticalMonitorView.swift`: the `ScreenSaverView`, with the CAMetalLayer, a 30 Hz timer and
+  the once-a-second sampling
+- `saver/Stats.swift`: system sampling (`Sampler`), readings and state levels (`Telemetry`),
+  synthetic data
+- `saver/Dashboard.swift`: the layout and every panel (`P` is the palette)
+- `saver/Canvas.swift`: the drawing layer. Each frame is drawn as a list of rectangles, lines and
+  sprites; text and polygons are rasterised with Core Graphics into an atlas the first time they
+  are used
+- `saver/Renderer.swift`, `saver/Shaders.swift`: Metal drawing, halation and compositing
+- `assets/fonts/`: Barlow Condensed and Share Tech Mono. Kanji use Hiragino Mincho ProN W6, which
+  ships with macOS
+- `tools/render.swift`: the offscreen renderer; `tools/PreviewHost.swift`: the preview window
+
+## Credits
+
+- Visual direction: [EVA-UI](https://www.ff.bio/ui/evangelion?theme=original) by ff.bio. No code
+  from that project is used here.
+- Fonts: [Barlow Condensed](https://github.com/jpt/barlow) and
+  [Share Tech Mono](https://fonts.google.com/specimen/Share+Tech+Mono), both under the SIL Open
+  Font License 1.1. The licence texts are in `assets/fonts/`.
+
+## License
+
+The source code is released under the [MIT License](LICENSE). The bundled fonts keep their own
+licence (SIL Open Font License 1.1, see `assets/fonts/`).
+
+This is an unofficial fan-made homage to a visual style. It is not affiliated with, authorised by
+or endorsed by the rights holders of any anime series.
