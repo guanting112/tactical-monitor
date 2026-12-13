@@ -1,6 +1,6 @@
 ![Tactical Monitor: Evangelion-inspired system monitor screen saver for macOS](docs/cover.png)
 
-# Tactical Monitor
+# Tactical Monitor 統合戦術盤
 
 **An Evangelion-inspired system monitor screen saver for macOS.**
 
