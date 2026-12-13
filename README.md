@@ -1,8 +1,12 @@
+![Tactical Monitor: Evangelion-inspired system monitor screen saver for macOS](docs/cover.png)
+
 # Tactical Monitor
 
-A macOS screen saver that turns your Mac into a retro anime control-room console: amber bordered
-panels, a red seven-segment clock, mint segmented bars, a hex field, phase harmonics and a
-three-way consensus panel, all driven by live CPU, memory and network readings. Native Swift + Metal, no web view.
+**An Evangelion-inspired system monitor screen saver for macOS.**
+
+It turns an idle Mac into a retro anime control-room console: amber bordered panels, a red
+seven-segment clock, mint segmented bars, a hex field, phase harmonics and a three-way consensus
+panel, all driven by live CPU, memory and network readings. Native Swift + Metal, no web view.
 
 ![Tactical Monitor in its nominal state](docs/screenshot.png)
 
@@ -115,10 +119,11 @@ Offscreen PNG renderer (the same Metal pipeline as the screen saver):
 ./build.sh render --t 0.9 --frames 5 --step 0.3 --out /tmp/boot   # the power-on sequence
 ```
 
-The screenshots above and the thumbnails shown in System Settings (`saver/thumbnail.png`,
+The cover, the screenshots above and the thumbnails shown in System Settings (`saver/thumbnail.png`,
 `thumbnail@2x.png`) come from the renderer:
 
 ```sh
+./build.sh cover                                                  # -> docs/cover.png
 ./build.sh render --scale 1 --stress 0.3 --out docs/screenshot
 ./build.sh render --scale 1 --stress 1 --out docs/screenshot-alarm
 ./build.sh render --scale 1 --w 1440 --h 928 --stress 0.35 --out /tmp/thumb
@@ -143,7 +148,8 @@ that builds it itself.
 - `saver/Renderer.swift`, `saver/Shaders.swift`: Metal drawing, halation and compositing
 - `assets/fonts/`: Barlow Condensed and Share Tech Mono. Kanji use Hiragino Mincho ProN W6, which
   ships with macOS
-- `tools/render.swift`: the offscreen renderer; `tools/PreviewHost.swift`: the preview window
+- `tools/render.swift`: the offscreen renderer; `tools/PreviewHost.swift`: the preview window;
+  `tools/cover.swift`: draws the repository cover
 
 ## Credits
 
@@ -160,4 +166,4 @@ The source code is released under the [MIT License](LICENSE). The bundled fonts 
 licence (SIL Open Font License 1.1, see `assets/fonts/`).
 
 This is an unofficial fan-made homage to a visual style. It is not affiliated with, authorised by
-or endorsed by the rights holders of any anime series.
+or endorsed by the rights holders of Neon Genesis Evangelion.

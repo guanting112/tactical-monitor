@@ -4,6 +4,7 @@
 #   ./build.sh install         build and copy the saver to ~/Library/Screen Savers
 #   ./build.sh preview         build and open it in a window (MONITOR_DEMO=0..1 shows synthetic readings)
 #   ./build.sh render [args]   build the offscreen PNG renderer and run it (see tools/render.swift)
+#   ./build.sh cover           redraw docs/cover.png, the repository cover (see tools/cover.swift)
 set -euo pipefail
 cd "$(dirname "$0")"
 
@@ -41,5 +42,11 @@ case "${1:-}" in
     shift
     swiftc "${FLAGS[@]}" -module-name MonitorRender -framework IOKit -o "$DIST/monitor-render" "${ENGINE[@]}" tools/render.swift
     "$DIST/monitor-render" "$@"
+    ;;
+  cover)
+    swiftc "${FLAGS[@]}" -module-name MonitorCover -framework IOKit -o "$DIST/monitor-cover" "${ENGINE[@]}" tools/cover.swift
+    "$DIST/monitor-cover" "$DIST/cover@2x.png"
+    sips -z 640 1280 "$DIST/cover@2x.png" --out docs/cover.png >/dev/null
+    echo "wrote docs/cover.png"
     ;;
 esac
