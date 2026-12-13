@@ -146,6 +146,9 @@ Environment variables for testing (only `./build.sh preview` reads them; System 
 
 In the preview window, press `O` to open the saver's Options sheet.
 
+To see the installed saver react to real load, `tools/stress.sh` keeps every core busy for a
+minute (`tools/stress.sh 60 30` waits 30 seconds first, time enough to start the saver).
+
 Offscreen PNG renderer (the same Metal pipeline as the screen saver):
 
 ```sh
@@ -188,7 +191,7 @@ that builds it itself.
 - `assets/fonts/`: Barlow Condensed and Share Tech Mono. Kanji use Hiragino Mincho ProN W6, which
   ships with macOS
 - `tools/render.swift`: the offscreen renderer; `tools/PreviewHost.swift`: the preview window;
-  `tools/cover.swift`: draws the repository cover
+  `tools/cover.swift`: draws the repository cover; `tools/stress.sh`: loads every core for a while
 
 ## Credits
 
