@@ -201,7 +201,7 @@ that builds it itself.
 
 ## Credits
 
-- Interface design reference: [EVA-UI](https://www.ff.bio/ui/evangelion) by ff.bio
+- Interface design reference: [EVA-UI](https://www.ff.bio/ui/evangelion) by Soham (ff.bio)
   (<https://www.ff.bio/ui/evangelion>). The panels, colours and type are modelled on its Original
   theme. No code from that project is used here; everything is redrawn natively in Swift and Metal.
 - Fonts: [Barlow Condensed](https://github.com/jpt/barlow) and
