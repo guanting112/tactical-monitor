@@ -7,6 +7,8 @@ import UniformTypeIdentifiers
 ///   monitor-render [--w 1512 --h 982 --scale 2] [--t 30] [--stress 0.3 --cores 16 | --live 10] [--theme mono] [--frames 3 --step 0.5] --out /path/frame
 /// `--stress` (0 idle ... 1 overloaded) draws synthetic readings; `--live [seconds]` samples this Mac
 /// instead, once a second for that long (default 1).
+/// `--stress-to 1 --ramp-at 3 --ramp-over 4` moves the synthetic stress from `--stress` to that value,
+/// starting 3 s after `--t` and taking 4 s, for a sequence of frames that shows a change of state.
 @main
 struct RenderCLI {
     static func main() {
@@ -27,6 +29,11 @@ struct RenderCLI {
         let frames = Int(opts["frames"] ?? "") ?? 1, step = Double(opts["step"] ?? "") ?? 1
         let out = opts["out"] ?? "frame"
         let cores = Int(opts["cores"] ?? "") ?? 16
+        let stressTo = Double(opts["stress-to"] ?? "") ?? stress
+        let rampAt = t0 + (Double(opts["ramp-at"] ?? "") ?? 0), rampOver = max(0.001, Double(opts["ramp-over"] ?? "") ?? 1)
+        let stressAt = { (time: Double) -> Double in
+            stress + (stressTo - stress) * min(1, max(0, (time - rampAt) / rampOver))
+        }
 
         let geo = Geometry(width: w, height: h, scale: scale)
         let canvas = Canvas(geo)
@@ -57,7 +64,7 @@ struct RenderCLI {
         var drawMs = 0.0
         for f in 0..<frames {
             let t = t0 + Double(f) * step
-            var tel = live?.tel ?? Telemetry.demo(stress: stress, t: t.rounded(.down), cores: cores)
+            var tel = live?.tel ?? Telemetry.demo(stressAt: stressAt, t: t.rounded(.down), cores: cores)
             tel.sampleTime = live != nil ? t0 : t.rounded(.down)
             let c0 = Date()
             dashboard.draw(canvas, t: t, tel: tel, now: date.addingTimeInterval(Double(f) * step))

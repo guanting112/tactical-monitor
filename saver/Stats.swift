@@ -275,10 +275,17 @@ final class Sampler {
 extension Telemetry {
     /// Synthetic telemetry for the offscreen renderer and `MONITOR_DEMO` (0 idle ... 1 overloaded).
     static func demo(stress: Double, t: Double, cores n: Int = 16) -> Telemetry {
+        demo(stressAt: { _ in stress }, t: t, cores: n)
+    }
+
+    /// The same with a stress that changes over time, so the history charts show the change.
+    static func demo(stressAt: @escaping (Double) -> Double, t: Double, cores n: Int = 16) -> Telemetry {
+        let stress = stressAt(t)
         var tel = Telemetry()
         tel.valid = true
         tel.chip = "M4 MAX"
         let wave = { (i: Int, time: Double) -> Double in
+            let stress = stressAt(time)
             let base = stress * 0.92 + 0.05
             let n1 = sin(time * 0.7 + Double(i) * 1.9) * 0.5 + sin(time * 0.23 + Double(i) * 0.6) * 0.5
             return clamp(base + n1 * (0.1 + 0.25 * (1 - stress)) * (h01(i, 7) + 0.3), 0.01, 1)
@@ -307,10 +314,14 @@ extension Telemetry {
         let mb = 1_048_576.0
         let down = { (time: Double) -> Double in
             let burst = max(0, sin(time * 0.19 + 1.3)) * max(0, sin(time * 0.043))
-            return (1.2 + 9 * burst * burst + 0.8 * sin(time * 0.9) * sin(time * 0.31) + 0.9) * mb * (0.5 + stress)
+            return (1.2 + 9 * burst * burst + 0.8 * sin(time * 0.9) * sin(time * 0.31) + 0.9) * mb * (0.5 + stressAt(time))
         }
         let up = { (time: Double) -> Double in
-            (0.35 + 0.25 * sin(time * 0.27 + 2) + 1.6 * pow(max(0, sin(time * 0.071 + 0.6)), 6)) * mb * (0.5 + stress)
+            (0.35 + 0.25 * sin(time * 0.27 + 2) + 1.6 * pow(max(0, sin(time * 0.071 + 0.6)), 6)) * mb * (0.5 + stressAt(time))
+        }
+        let memFrac = { (time: Double) -> Double in
+            let s = stressAt(time)
+            return (14 + 26 * s + 4.2 + 3 * s + 1.1 + 9 * s * s) / 64
         }
         tel.netIface = "EN0"
         tel.netDown = down(t)
@@ -323,7 +334,7 @@ extension Telemetry {
             let v = total(t - Double(i))
             tel.cpuHist.append(v)
             tel.sysHist.append(v * 0.3)
-            tel.memHist.append(clamp(tel.memFrac + sin((t - Double(i)) * 0.05) * 0.015, 0, 1))
+            tel.memHist.append(clamp(memFrac(t - Double(i)) + sin((t - Double(i)) * 0.05) * 0.015, 0, 1))
         }
         tel.sampleTime = t
         return tel
