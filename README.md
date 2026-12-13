@@ -1,8 +1,8 @@
 # Tactical Monitor
 
 A macOS screen saver that turns your Mac into a retro anime control-room console: amber bordered
-panels, a red seven-segment clock, mint segmented bars, a hex field and a three-way consensus
-panel, all driven by live CPU and memory readings. Native Swift + Metal, no web view.
+panels, a red seven-segment clock, mint segmented bars, a hex field, phase harmonics and a
+three-way consensus panel, all driven by live CPU, memory and network readings. Native Swift + Metal, no web view.
 
 ![Tactical Monitor in its nominal state](docs/screenshot.png)
 
@@ -10,9 +10,10 @@ When the system is overloaded the whole board goes into alarm:
 
 ![Tactical Monitor in its alarm state](docs/screenshot-alarm.png)
 
-The look follows the Original theme of [EVA-UI](https://www.ff.bio/ui/evangelion?theme=original)
-(palette, typography, component styling). Only the visual style is borrowed; nothing on screen
-uses characters, logos or proper names from any existing work.
+**UI reference:** the interface design is based on [EVA-UI](https://www.ff.bio/ui/evangelion)
+(<https://www.ff.bio/ui/evangelion>), specifically its Original theme: the palette, typography and
+component styling all follow it. Only the visual style is borrowed; nothing on screen uses
+characters, logos or proper names from any existing work.
 
 ## Install
 
@@ -60,10 +61,11 @@ rm -rf ~/Library/Screen\ Savers/TacticalMonitor.saver
 | MEMORY USED 使用率 | Memory in use, the same figure as "Memory Used" in Activity Monitor (app + wired + compressed) |
 | LOAD AVERAGE 平均負荷 | 1, 5 and 15 minute load averages |
 | UPTIME 稼働時間 | Time since boot, thermal state and swap in use |
-| PROCESSOR CORES 演算核 | One 10-segment bar per logical core with a red line at 80 %. A core at 85 % or more turns red. Below: user and system share |
+| PROCESSOR CORES 演算核 | One 10-segment bar per logical core with a red line at 80 %. A core at 85 % or more turns red. Below: the last 120 seconds of CPU load (amber) and its system share (yellow), with a dotted red line at 85 % |
 | MEMORY ALLOCATION 主記憶配分 | App, wired, compressed, cached files and free memory, memory pressure, swap, and the last 120 seconds of usage |
-| LOAD HISTORY 負荷履歴 | The last 120 seconds of CPU (amber), its system share (yellow) and memory usage (blue) |
+| NETWORK LINK 通信回線 | Download (blue) and upload (amber) rates over the Ethernet / Wi-Fi interfaces, the last 120 seconds as a mirrored chart (download above the centre line, upload below, scale adjusts to the peak), and the totals since the saver started |
 | LOAD FIELD 六角場 | The number of lit hexagons follows CPU utilisation, growing outwards from the centre |
+| PHASE HARMONICS 同調波形 | One wave per logical core. A wave's amplitude is that core's load, the bundle fans out in phase the more unevenly the cores are loaded (SYNC is 100 % when every core carries the same load), and it flows faster the busier the CPU is. A core at 85 % or more is drawn in red |
 | TRIAD CONSENSUS 三層決議 | CPU, memory and thermal each cast a vote: a critical node votes 否決 (reject); the resolution passes with two or more 可決 (approve) |
 
 State levels (`Telemetry` in `saver/Stats.swift`):
@@ -78,8 +80,8 @@ When any reading is critical the board goes into alarm: the EMERGENCY plate in t
 every half second and the screen takes on a red wash. The hex field follows the CPU only: when the
 CPU is critical its warning stripes turn red and start moving, and its label changes to 負荷限界.
 
-- Readings are sampled once a second with `host_processor_info`, `host_statistics64`, `sysctl` and
-  `IOPowerSources`. None of them needs special permissions. A reading that cannot be obtained shows
+- Readings are sampled once a second with `host_processor_info`, `host_statistics64`, `sysctl`,
+  `getifaddrs` and `IOPowerSources`. None of them needs special permissions. A reading that cannot be obtained shows
   as 0 or `--`; it never stops the screen saver.
 - There is no CPU figure during the first second (utilisation is the difference between two
   samples), so the state reads STANDBY.
@@ -108,7 +110,7 @@ Offscreen PNG renderer (the same Metal pipeline as the screen saver):
 ```sh
 ./build.sh render --stress 0.3 --out /tmp/nominal                 # -> /tmp/nominal.png (synthetic readings)
 ./build.sh render --stress 1 --scale 1 --out /tmp/alarm           # alarm state at 1x
-./build.sh render --live --out /tmp/live                          # this Mac's real readings right now
+./build.sh render --live 10 --out /tmp/live                       # this Mac's real readings, sampled for 10 seconds
 ./build.sh render --w 2560 --h 1440 --cores 8 --out /tmp/8core    # other screen sizes and core counts
 ./build.sh render --t 0.9 --frames 5 --step 0.3 --out /tmp/boot   # the power-on sequence
 ```
@@ -145,8 +147,9 @@ that builds it itself.
 
 ## Credits
 
-- Visual direction: [EVA-UI](https://www.ff.bio/ui/evangelion?theme=original) by ff.bio. No code
-  from that project is used here.
+- Interface design reference: [EVA-UI](https://www.ff.bio/ui/evangelion) by ff.bio
+  (<https://www.ff.bio/ui/evangelion>). The panels, colours and type are modelled on its Original
+  theme. No code from that project is used here; everything is redrawn natively in Swift and Metal.
 - Fonts: [Barlow Condensed](https://github.com/jpt/barlow) and
   [Share Tech Mono](https://fonts.google.com/specimen/Share+Tech+Mono), both under the SIL Open
   Font License 1.1. The licence texts are in `assets/fonts/`.

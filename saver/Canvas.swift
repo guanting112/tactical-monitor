@@ -483,6 +483,16 @@ final class Canvas {
         }
     }
 
+    /// Ellipse outline centred on (cx, cy); radii in design units.
+    func ellipse(_ cx: Double, _ cy: Double, _ rx: Double, _ ry: Double, _ c: Color, stroke: Double = 1) {
+        let w = max(3, (rx * 2 * k).rounded()), h = max(3, (ry * 2 * k).rounded())
+        let t = max(1, (stroke * k).rounded())
+        shape("ell\(Int(w))x\(Int(h))s\(Int(t))", R(cx - rx, cy - ry, w / k, h / k), c) { ctx, _ in
+            ctx.setLineWidth(CGFloat(t))
+            ctx.strokeEllipse(in: CGRect(x: t / 2, y: t / 2, width: w - t, height: h - t))
+        }
+    }
+
     /// Pointy-top hexagon centred on (cx, cy); `radius` is centre to vertex.
     func hexagon(_ cx: Double, _ cy: Double, _ radius: Double, _ c: Color, stroke: Double? = nil) {
         let rp = (radius * k * 2).rounded() / 2

@@ -2,6 +2,9 @@ import Foundation
 
 // The dashboard: a control-room style system monitor. Redrawn from scratch every frame into a
 // `Canvas`. Layout is in design units (1000 tall, `Geometry.w` wide); see `draw`.
+//
+// Interface design reference: EVA-UI, https://www.ff.bio/ui/evangelion (Original theme). The
+// palette in `P` uses that theme's colour tokens; the panels are modelled on its components.
 
 enum P {
     static let surface = Color(hex: 0x0b0607)
@@ -26,10 +29,11 @@ enum P {
 final class Dashboard {
     private var lastT = -1.0
     private var cores: [Double] = []
-    private var cpu = 0.0, user = 0.0, sys = 0.0
+    private var cpu = 0.0
     private var parts = [0.0, 0.0, 0.0, 0.0]          // app, wired, compressed, cached as fractions
     private var hexCells: [(x: Double, y: Double)] = []
     private var hexKey = ""
+    private var wavePhase = 0.0                       // advances faster the busier the CPU is
     private var calendar = Calendar(identifier: .gregorian)
     /// 0...1 strength of the red alarm wash for the compositor.
     private(set) var flash = 0.0
@@ -74,22 +78,26 @@ final class Dashboard {
         let up = uptime(tel, now)
         tile(c, R(rightX + tw + g, y1 + th + g, tw, th), "UPTIME", "稼働時間", up.0, "", P.sky, up.1)
 
-        // row 2: cores, memory
+        // row 2: cores, memory, network
         let y2 = y1 + h1 + g, h2 = 312.0
+        let w2 = full - 2 * g
+        let c2a = (w2 * 0.31).rounded(), c2c = (w2 * 0.27).rounded(), c2b = w2 - c2a - c2c
         appear(c, t, 6)
-        coresPanel(c, R(m, y2, leftW, h2), tel)
+        coresPanel(c, R(m, y2, c2a, h2), tel, t)
         appear(c, t, 7)
-        memoryPanel(c, R(rightX, y2, rightW, h2), tel, t)
+        memoryPanel(c, R(m + c2a + g, y2, c2b, h2), tel, t)
+        appear(c, t, 8)
+        networkPanel(c, R(m + c2a + g + c2b + g, y2, c2c, h2), tel, t)
 
-        // row 3: history, field, triad
+        // row 3: field, harmonics, triad
         let y3 = y2 + h2 + g, h3 = 976 - y3
         let w3 = full - 2 * g
-        let wa = (w3 * 0.36).rounded(), wb = (w3 * 0.30).rounded(), wc = w3 - wa - wb
-        appear(c, t, 8)
-        historyPanel(c, R(m, y3, wa, h3), tel, t)
+        let wa = (w3 * 0.31).rounded(), wb = (w3 * 0.35).rounded(), wc = w3 - wa - wb
         appear(c, t, 9)
-        fieldPanel(c, R(m + wa + g, y3, wb, h3), tel, t)
+        fieldPanel(c, R(m, y3, wa, h3), tel, t)
         appear(c, t, 10)
+        harmonicsPanel(c, R(m + wa + g, y3, wb, h3), tel)
+        appear(c, t, 11)
         triadPanel(c, R(m + wa + g + wb + g, y3, wc, h3), tel)
         c.alpha = 1
     }
@@ -111,8 +119,7 @@ final class Dashboard {
         if cores.count != tel.cores.count { cores = tel.cores }
         for i in cores.indices { cores[i] += (tel.cores[i] - cores[i]) * a }
         cpu += (tel.cpu - cpu) * a
-        user += (tel.user - user) * a
-        sys += (tel.system - sys) * a
+        wavePhase += dt * (0.35 + 2.4 * cpu)
         let total = max(1, tel.memTotal)
         let target = [tel.app / total, tel.wired / total, tel.compressed / total, tel.cached / total]
         for i in 0..<4 { parts[i] += (target[i] - parts[i]) * a }
@@ -368,7 +375,7 @@ final class Dashboard {
 
     // MARK: cores
 
-    private func coresPanel(_ c: Canvas, _ r: R, _ tel: Telemetry) {
+    private func coresPanel(_ c: Canvas, _ r: R, _ tel: Telemetry, _ t: Double) {
         let n = max(1, cores.count)
         let body = panel(c, r, "PROCESSOR CORES // 演算核", right: "\(n) LOGICAL · 1 HZ")
         let x0 = body.x + 18, x1 = body.maxX - 18
@@ -397,12 +404,28 @@ final class Dashboard {
         let ly = top + 2 * (sh + sg) - sg / 2 - 1
         c.hline(x0 - 7, x1 + 7, ly, P.alert, 1.6)
 
-        var y = top + barsH + 46
-        labelValue(c, x0, x1, y, "USER // 利用者", tel.valid ? pct(tel.user) + "%" : "--")
-        bar(c, R(x0, y + 8, x1 - x0, 11), user, P.mint)
-        y += 39
-        labelValue(c, x0, x1, y, "SYSTEM // 系統", tel.valid ? pct(tel.system) + "%" : "--")
-        bar(c, R(x0, y + 8, x1 - x0, 11), sys, P.accent)
+        // load history strip: all cores (amber) and the system share (yellow), last 120 s
+        let y = top + barsH + 46
+        labelValue(c, x0, x1, y, "LOAD // 負荷履歴",
+                   tel.valid ? "USER \(pct(tel.user)) · SYS \(pct(tel.system)) · 120 S" : "--")
+        let strip = R(x0, y + 9, x1 - x0, body.maxY - 16 - y - 9)
+        c.fill(strip, Color(hex: 0x0d0906))
+        var gx = strip.x + 2
+        while gx < strip.maxX - 2 {
+            c.fill(R(gx, strip.midY, 2, 1), P.accent.a(0.25))
+            c.fill(R(gx, strip.y + strip.h * 0.15, 2, 1), P.alert.a(0.5))
+            gx += 6
+        }
+        let plot = strip.inset(1, 2)
+        let load = series(tel.cpuHist, tel, t, plot, lo: 0, hi: 1)
+        let sysLoad = series(tel.sysHist, tel, t, plot, lo: 0, hi: 1)
+        c.clipped(strip) {
+            c.area(load, plot.maxY, P.accent.a(0.28))
+            c.polyline(sysLoad, Color(hex: 0xf5d76e), 1.2)
+            c.polyline(load, P.accent, 1.7)
+        }
+        c.frame(strip, P.borderSoft)
+        c.vline(strip.maxX - 1.5, strip.y - 3, strip.maxY + 3, P.accent, 1.5)
     }
 
     // MARK: memory
@@ -501,44 +524,147 @@ final class Dashboard {
         return pts
     }
 
-    // MARK: history
+    // MARK: network
 
-    private func historyPanel(_ c: Canvas, _ r: R, _ tel: Telemetry, _ t: Double) {
-        let body = panel(c, r, "LOAD HISTORY // 負荷履歴", right: "LAST 120 S")
-        let p = R(body.x + 52, body.y + 20, body.w - 52 - 22, body.h - 20 - 54)
-        for i in 0...4 {
-            let y = p.maxY - p.h * Double(i) / 4
-            var x = p.x
-            while x < p.maxX {
-                c.fill(R(x, y, 2, 1), P.accent.a(i == 0 ? 0.6 : 0.26))
-                x += i == 0 ? 2 : 6
+    /// Bytes per second as a value and a unit.
+    private func rate(_ bps: Double) -> (String, String) {
+        if bps >= 1_048_576 * 100 { return (String(format: "%.0f", bps / 1_048_576), "MB/S") }
+        if bps >= 1_048_576 { return (String(format: "%.1f", bps / 1_048_576), "MB/S") }
+        if bps >= 1024 { return (String(format: "%.0f", bps / 1024), "KB/S") }
+        return (String(format: "%.0f", bps), "B/S")
+    }
+
+    private func size(_ bytes: Double) -> String {
+        bytes >= 1_073_741_824 ? String(format: "%.2f GB", bytes / 1_073_741_824)
+            : bytes >= 1_048_576 ? String(format: "%.0f MB", bytes / 1_048_576) : String(format: "%.0f KB", bytes / 1024)
+    }
+
+    private func networkPanel(_ c: Canvas, _ r: R, _ tel: Telemetry, _ t: Double) {
+        let body = panel(c, r, "NETWORK LINK // 通信回線", right: tel.netIface)
+        let x0 = body.x + 18, x1 = body.maxX - 18, mid = body.midX + 4
+        let down = rate(tel.netDown), up = rate(tel.netUp)
+        c.text("DOWNLINK // 受信", x0, body.y + 30, .label, 13.5, P.accent, track: 0.1)
+        var w = c.text(down.0, x0 - 1, body.y + 74, .bold, 42, P.sky, track: 0.01)
+        c.text(down.1, x0 + w + 7, body.y + 74, .bold, 17, P.sky, track: 0.06)
+        c.vline(mid - 13, body.y + 16, body.y + 82, P.borderSoft)
+        c.text("UPLINK // 送信", mid, body.y + 30, .label, 13.5, P.accent, track: 0.1)
+        w = c.text(up.0, mid - 1, body.y + 74, .bold, 42, P.accent, track: 0.01)
+        c.text(up.1, mid + w + 7, body.y + 74, .bold, 17, P.accent, track: 0.06)
+
+        // mirrored scope: downlink above the centre line, uplink below
+        let p = R(x0, body.y + 96, x1 - x0, body.h - 96 - 40)
+        let peakRaw = max(102_400, (tel.netDownHist + tel.netUpHist).max() ?? 0)
+        // round the scale up to 1 / 2 / 5 x 10^n of the unit it will be shown in
+        let unit = peakRaw >= 1_048_576 ? 1_048_576.0 : 1024.0
+        let mag = pow(10, floor(log10(peakRaw / unit)))
+        let peak = [1, 2, 5, 10].map { $0 * mag * unit }.first { $0 >= peakRaw } ?? peakRaw
+        c.fill(p, Color(hex: 0x07090d))
+        for f in [0.25, 0.75] {
+            var x = p.x + 2
+            while x < p.maxX - 2 {
+                c.fill(R(x, p.y + p.h * f, 2, 1), P.accent.a(0.22))
+                x += 6
             }
-            c.text("\(i * 25)", p.x - 10, y + 4, .mono, 11, P.accent.a(0.85), align: .right)
         }
-        let marks = ["-120 S", "-90 S", "-60 S", "-30 S", "NOW"]
-        for (i, s) in marks.enumerated() {
-            let x = p.x + p.w * Double(i) / 4
-            c.vline(x, p.maxY, p.maxY + 5, P.accent.a(0.7))
-            c.text(s, x, p.maxY + 19, .mono, 11, P.accent.a(0.85), align: i == 0 ? .left : i == 4 ? .right : .center)
+        c.hline(p.x, p.maxX, p.midY, P.ink.a(0.45))
+        let upper = R(p.x, p.y + 4, p.w, p.h / 2 - 4)
+        let dn = series(tel.netDownHist, tel, t, upper, lo: 0, hi: peak)
+        let upPts = series(tel.netUpHist, tel, t, upper, lo: 0, hi: peak).map { ($0.0, 2 * p.midY - $0.1) }
+        c.clipped(p) {
+            c.area(dn, p.midY, P.blue.a(0.26))
+            c.polyline(dn, P.sky, 1.6)
+            // the area helper fills down to a baseline, so the lower half is filled from the centre line
+            for i in 1..<max(1, upPts.count) {
+                let a = upPts[i - 1], b = upPts[i]
+                c.fill(R(a.0, p.midY, max(b.0 - a.0, 1 / c.k), max(0, (a.1 + b.1) / 2 - p.midY)), P.accent.a(0.26))
+            }
+            c.polyline(upPts, P.accent, 1.6)
         }
-        let mem = series(tel.memHist, tel, t, p, lo: 0, hi: 1)
-        let load = series(tel.cpuHist, tel, t, p, lo: 0, hi: 1)
-        let sysLoad = series(tel.sysHist, tel, t, p, lo: 0, hi: 1)
-        c.clipped(R(p.x, p.y - 2, p.w, p.h + 2)) {
-            c.area(mem, p.maxY, P.blue.a(0.16))
-            c.polyline(mem, P.blue.a(0.9), 1.5)
-            c.area(load, p.maxY, P.accent.a(0.30))
-            c.area(sysLoad, p.maxY, P.yellow.a(0.22))
-            c.polyline(sysLoad, Color(hex: 0xf5d76e), 1.2)
-            c.polyline(load, P.accent, 1.8)
+        c.frame(p, P.borderSoft)
+        c.vline(p.maxX - 1.5, p.y - 3, p.maxY + 3, P.accent, 1.5)
+        let pk = rate(peak)
+        c.text("RX", p.x + 7, p.y + 15, .bold, 11, P.sky, track: 0.1)
+        c.text("TX", p.x + 7, p.maxY - 7, .bold, 11, P.accent, track: 0.1)
+        c.text("SCALE \(pk.0) \(pk.1)", p.maxX - 9, p.y + 15, .mono, 10.5, P.muted, align: .right)
+
+        let fy = body.maxY - 15
+        c.text("LAST 120 S", x0, fy, .mono, 11.5, P.muted, track: 0.04)
+        c.text("RX \(size(tel.netRx)) · TX \(size(tel.netTx))", x1, fy, .mono, 11.5, P.muted, align: .right, track: 0.02)
+    }
+
+    // MARK: phase harmonics
+
+    /// One wave per logical core: amplitude is the core's load, and the waves fan out in phase the
+    /// more unevenly the cores are loaded.
+    private func harmonicsPanel(_ c: Canvas, _ r: R, _ tel: Telemetry) {
+        let n = max(1, cores.count)
+        let mean = cores.reduce(0, +) / Double(n)
+        let sd = (cores.reduce(0) { $0 + ($1 - mean) * ($1 - mean) } / Double(n)).squareRoot()
+        let sync = clamp(1 - sd / 0.5, 0, 1)
+        let body = panel(c, r, "PHASE HARMONICS // 同調波形",
+                         right: tel.valid ? String(format: "%d WAVES · SYNC %.1f%%", n, sync * 100) : "NO SIGNAL")
+        let p = R(body.x, body.y + 14, body.w, body.h - 14 - 36)
+        c.fill(p, Color(hex: 0x050304))
+        c.hline(p.x, p.maxX, p.y, P.ink, 2)
+        c.hline(p.x, p.maxX, p.maxY - 2, P.ink, 2)
+        for fy in [0.11, 0.5, 0.89] {
+            for col in 0..<4 {
+                let x = p.x + p.w * (Double(col) + 0.9) / 4.8, y = p.y + p.h * fy
+                c.hline(x - 5.5, x + 5.5, y, P.ink.a(0.6))
+                c.vline(x, y - 5.5, y + 5.5, P.ink.a(0.6))
+            }
         }
-        // legend
-        let ly = body.maxY - 13
-        var lx = body.midX - 118
-        for (name, col) in [("CPU", P.accent), ("SYSTEM", Color(hex: 0xf5d76e)), ("MEMORY", P.blue)] {
-            c.fill(R(lx, ly - 8, 8, 8), col)
-            lx += 14
-            lx += c.text(name, lx, ly, .mono, 11, P.muted, track: 0.08) + 22
+
+        let span = 2.5 * Double.pi                    // phase shown across the panel
+        let spread = 0.55 + 2.6 * (1 - sync)          // phase fan of the whole bundle
+        let amp = p.h / 2 - 20
+        let steps = 80
+        let norm = tanh(1.7)
+        let curve = { (phi: Double, a: Double) -> [(Double, Double)] in
+            (0...steps).map { s in
+                let u = Double(s) / Double(steps)
+                let th = (u - 0.5) * span - self.wavePhase - phi
+                return (p.x + u * p.w, p.midY - a * tanh(1.7 * sin(th)) / norm)
+            }
+        }
+        let pink = Color(hex: 0xe8468a), violet = Color(hex: 0x4c7dff)
+        c.clipped(p.inset(0, 4)) {
+            // faint echoes outside the bundle
+            for g in 1...5 {
+                let off = spread / 2 + Double(g) * 0.2
+                let a = (0.22 + 0.78 * mean) * amp
+                c.polyline(curve(off, a), P.alert.a(0.34 - Double(g) * 0.045), 1)
+                c.polyline(curve(-off, a), P.alert.a(0.34 - Double(g) * 0.045), 1)
+            }
+            for i in 0..<n {
+                let f = n > 1 ? Double(i) / Double(n - 1) : 0.5
+                let phi = (f - 0.5) * spread
+                let v = cores.isEmpty ? 0 : cores[i]
+                let a = (0.22 + 0.78 * v) * amp          // an idle core still draws a shallow wave
+                let hot = v >= 0.85
+                let col = hot ? P.hot : f < 0.5 ? P.accent.mix(pink, f * 2) : pink.mix(violet, f * 2 - 1)
+                c.polyline(curve(phi, a), col.a(0.92), hot ? 2 : 1.3)
+                // a ring where every third wave crosses the centre line
+                if i % 2 == 1 {
+                    for kk in -2...2 {
+                        let u = 0.5 + (self.wavePhase + phi + Double(kk) * 2 * Double.pi).truncatingRemainder(dividingBy: 4 * Double.pi) / span
+                        guard u > -0.05, u < 1.05 else { continue }
+                        let ry = ((6 + a * 0.55) / 5).rounded() * 5
+                        c.ellipse(p.x + u * p.w, p.midY, 5, ry, pink.a(0.8), stroke: 1)
+                    }
+                }
+            }
+        }
+
+        // phase axis
+        let ay = p.maxY + 1
+        for d in stride(from: -180, through: 180, by: 45) {
+            let x = p.x + p.w * (0.5 + Double(d) / 360 * (2 * Double.pi / span))
+            let major = d % 90 == 0
+            c.vline(x, ay, ay + (major ? 7 : 4), P.ink)
+            if major {
+                c.text(d == 0 ? "0°" : String(format: "%+d°", d), x, ay + 21, .bold, 11.5, P.ink, align: .center, track: 0.04)
+            }
         }
     }
 

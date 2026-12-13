@@ -4,8 +4,9 @@ import ImageIO
 import UniformTypeIdentifiers
 
 /// Offscreen renderer: writes frames of the dashboard to PNG with the same Metal pipeline as the saver.
-///   monitor-render [--w 1512 --h 982 --scale 2] [--t 30] [--stress 0.3 --cores 16 | --live] [--frames 3 --step 0.5] --out /path/frame
-/// `--stress` (0 idle ... 1 overloaded) draws synthetic readings; `--live` samples this Mac instead.
+///   monitor-render [--w 1512 --h 982 --scale 2] [--t 30] [--stress 0.3 --cores 16 | --live 10] [--frames 3 --step 0.5] --out /path/frame
+/// `--stress` (0 idle ... 1 overloaded) draws synthetic readings; `--live [seconds]` samples this Mac
+/// instead, once a second for that long (default 1).
 @main
 struct RenderCLI {
     static func main() {
@@ -34,10 +35,14 @@ struct RenderCLI {
         renderer.resize(geo)
 
         var live: Sampler?
-        if opts["live"] != nil {
+        if let secs = opts["live"] {
+            // sample once a second for the given number of seconds, so the history charts have data
             let s = Sampler()
-            Thread.sleep(forTimeInterval: 1)
-            s.sample(at: t0)
+            let n = max(1, Int(secs) ?? 1)
+            for i in 1...n {
+                Thread.sleep(forTimeInterval: 1)
+                s.sample(at: t0 - Double(n - i))
+            }
             live = s
         }
         // a fixed wall-clock time keeps the output reproducible

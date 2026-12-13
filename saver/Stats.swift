@@ -3,7 +3,7 @@ import Foundation
 import IOKit.ps
 
 // System telemetry shown on the dashboard: per-core CPU load, memory breakdown, swap, memory
-// pressure, load average, thermal state, uptime and the power source. Everything is read with
+// pressure, load average, thermal state, uptime, the power source and network throughput. Everything is read with
 // unprivileged host / sysctl calls; a value that cannot be read stays at its "unknown" default.
 
 enum Level: Int, Comparable {
@@ -29,6 +29,10 @@ struct Telemetry {
     var charging = false
     var battery = 0.0                        // 0...1
     var minutesLeft: Int?
+    var netIface = "OFFLINE"                 // the wired / Wi-Fi interface that is up, upper case
+    var netDown = 0.0, netUp = 0.0           // bytes per second over all en* interfaces
+    var netRx = 0.0, netTx = 0.0             // bytes since the saver started
+    var netDownHist: [Double] = [], netUpHist: [Double] = []
     /// One entry per sample, newest last.
     var cpuHist: [Double] = [], sysHist: [Double] = [], memHist: [Double] = []
     /// Media time of the newest sample (for smooth chart scrolling).
@@ -64,6 +68,8 @@ final class Sampler {
     private var prevTicks: [[UInt32]] = []
     private var pageSize = 16384.0
     private var lastPower = -100.0
+    private var prevNet: [String: (rx: UInt32, tx: UInt32)] = [:]
+    private var prevNetTime = 0.0
 
     init() {
         tel.chip = Sampler.chipName()
@@ -110,6 +116,7 @@ final class Sampler {
     func sample(at t: Double) {
         sampleCPU()
         sampleMemory()
+        sampleNetwork()
         var la = [0.0, 0.0, 0.0]
         if getloadavg(&la, 3) == 3 { tel.load = la }
         tel.thermal = ProcessInfo.processInfo.thermalState.rawValue
@@ -122,11 +129,15 @@ final class Sampler {
         tel.cpuHist.append(tel.cpu)
         tel.sysHist.append(tel.system)
         tel.memHist.append(tel.memFrac)
+        tel.netDownHist.append(tel.netDown)
+        tel.netUpHist.append(tel.netUp)
         let extra = tel.cpuHist.count - Telemetry.historyCount
         if extra > 0 {
             tel.cpuHist.removeFirst(extra)
             tel.sysHist.removeFirst(extra)
             tel.memHist.removeFirst(extra)
+            tel.netDownHist.removeFirst(extra)
+            tel.netUpHist.removeFirst(extra)
         }
     }
 
@@ -192,6 +203,52 @@ final class Sampler {
         tel.pressure = Int(Sampler.sysctlInt("kern.memorystatus_vm_pressure_level") ?? 0)
     }
 
+    /// Throughput of the Ethernet / Wi-Fi interfaces (en*), from the kernel's per-interface byte
+    /// counters. Tunnels (utun) are left out: their traffic already passes through an en interface.
+    private func sampleNetwork() {
+        var head: UnsafeMutablePointer<ifaddrs>?
+        guard getifaddrs(&head) == 0 else { return }
+        defer { freeifaddrs(head) }
+        var now: [String: (rx: UInt32, tx: UInt32)] = [:]
+        var active: [String] = []
+        var p = head
+        while let ifa = p {
+            p = ifa.pointee.ifa_next
+            let name = String(cString: ifa.pointee.ifa_name)
+            let flags = Int32(ifa.pointee.ifa_flags)
+            guard name.hasPrefix("en"), flags & IFF_UP != 0, let addr = ifa.pointee.ifa_addr else { continue }
+            switch Int32(addr.pointee.sa_family) {
+            case AF_LINK:
+                if let data = ifa.pointee.ifa_data {
+                    let d = data.assumingMemoryBound(to: if_data.self).pointee
+                    now[name] = (d.ifi_ibytes, d.ifi_obytes)
+                }
+            case AF_INET:
+                if flags & IFF_RUNNING != 0 { active.append(name) }
+            default:
+                break
+            }
+        }
+        let time = ProcessInfo.processInfo.systemUptime
+        let dt = time - prevNetTime
+        if !prevNet.isEmpty, dt > 0.2 {
+            // the counters are 32-bit and wrap; a wrapping difference is still the bytes since last time
+            var rx = 0.0, tx = 0.0
+            for (name, cur) in now {
+                guard let old = prevNet[name] else { continue }
+                rx += Double(cur.rx &- old.rx)
+                tx += Double(cur.tx &- old.tx)
+            }
+            tel.netDown = rx / dt
+            tel.netUp = tx / dt
+            tel.netRx += rx
+            tel.netTx += tx
+        }
+        prevNet = now
+        prevNetTime = time
+        tel.netIface = active.sorted().first?.uppercased() ?? "OFFLINE"
+    }
+
     private func samplePower() {
         guard let blob = IOPSCopyPowerSourcesInfo()?.takeRetainedValue(),
               let list = IOPSCopyPowerSourcesList(blob)?.takeRetainedValue() as? [CFTypeRef] else { return }
@@ -247,7 +304,22 @@ extension Telemetry {
         tel.onBattery = stress > 0.5
         tel.battery = 0.82
         tel.minutesLeft = stress > 0.5 ? 187 : nil
+        let mb = 1_048_576.0
+        let down = { (time: Double) -> Double in
+            let burst = max(0, sin(time * 0.19 + 1.3)) * max(0, sin(time * 0.043))
+            return (1.2 + 9 * burst * burst + 0.8 * sin(time * 0.9) * sin(time * 0.31) + 0.9) * mb * (0.5 + stress)
+        }
+        let up = { (time: Double) -> Double in
+            (0.35 + 0.25 * sin(time * 0.27 + 2) + 1.6 * pow(max(0, sin(time * 0.071 + 0.6)), 6)) * mb * (0.5 + stress)
+        }
+        tel.netIface = "EN0"
+        tel.netDown = down(t)
+        tel.netUp = up(t)
+        tel.netRx = 1.82 * 1_073_741_824
+        tel.netTx = 214 * mb
         for i in stride(from: historyCount - 1, through: 0, by: -1) {
+            tel.netDownHist.append(down(t - Double(i)))
+            tel.netUpHist.append(up(t - Double(i)))
             let v = total(t - Double(i))
             tel.cpuHist.append(v)
             tel.sysHist.append(v * 0.3)
