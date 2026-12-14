@@ -24,6 +24,8 @@ In the preview window, press `O` to open the saver's Options sheet.
 
 To see the installed saver react to real load, `tools/stress.sh` keeps every core busy for a
 minute (`tools/stress.sh 60 30` waits 30 seconds first, time enough to start the saver).
+`tools/ramp.sh` raises the load gradually instead: a 30 second climb to 100 %, then one minute
+held there (`tools/ramp.sh 60 120` for a 60 second climb and a two minute hold).
 
 ## Rendering images
 
@@ -92,4 +94,4 @@ DYLD_FRAMEWORK_PATH="$(xcode-select -p)/usr/lib" swiftlint lint --strict
 - `assets/fonts/`: Barlow Condensed and Share Tech Mono. Kanji use Hiragino Mincho ProN W6, which
   ships with macOS
 - `tools/render.swift`: the offscreen renderer; `tools/PreviewHost.swift`: the preview window;
-  `tools/cover.swift`: draws the repository cover; `tools/stress.sh`: loads every core for a while
+  `tools/cover.swift`: draws the repository cover; `tools/stress.sh`: loads every core for a while; `tools/ramp.sh`: the same, climbing gradually
