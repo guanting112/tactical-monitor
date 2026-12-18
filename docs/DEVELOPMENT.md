@@ -17,7 +17,7 @@ Environment variables for testing (only `./build.sh preview` reads them; System 
 
 | Variable             | Effect |
 |----------------------|--------|
-| `MONITOR_DEMO=0.3`   | Replaces the real readings with synthetic ones, from 0 (idle) to 1 (overloaded). `0.75` shows CAUTION, `1` shows the alarm |
+| `MONITOR_DEMO=0.3`   | Replaces the real readings with synthetic ones, from 0 (idle) to 1 (overloaded). `0.75` shows CAUTION, `1` shows the alarm, and a value above 1 (`1.1`) makes all three triad nodes critical, which brings up the emergency card |
 | `MONITOR_THEME=mono` | Forces a theme (`original` or `mono`), whatever the Options sheet says |
 
 In the preview window, press `O` to open the saver's Options sheet.
@@ -34,6 +34,7 @@ Offscreen PNG renderer (the same Metal pipeline as the screen saver):
 ```sh
 ./build.sh render --stress 0.3 --out /tmp/nominal                 # -> /tmp/nominal.png (synthetic readings)
 ./build.sh render --stress 1 --scale 1 --out /tmp/alarm           # alarm state at 1x
+./build.sh render --stress 1.1 --scale 1 --out /tmp/emergency     # all three nodes critical: the emergency card
 ./build.sh render --live 10 --out /tmp/live                       # this Mac's real readings, sampled for 10 seconds
 ./build.sh render --w 2560 --h 1440 --cores 8 --out /tmp/8core    # other screen sizes and core counts
 ./build.sh render --t 0.9 --frames 5 --step 0.3 --out /tmp/boot   # the power-on sequence

@@ -116,7 +116,7 @@ rm -rf ~/Library/Screen\ Savers/TacticalMonitor.saver
 | NETWORK LINK 通信回線 | Download (blue) and upload (amber) rates over the Ethernet / Wi-Fi interfaces, the last 120 seconds as a mirrored chart (download above the centre line, upload below, scale adjusts to the peak), and the totals since the saver started |
 | LOAD FIELD 六角場 | The number of lit hexagons follows CPU utilisation, growing outwards from the centre |
 | PHASE HARMONICS 同調波形 | One wave per logical core. A wave's amplitude is that core's load, the bundle fans out in phase the more unevenly the cores are loaded (SYNC is 100 % when every core carries the same load), and it flows faster the busier the CPU is. A core at 85 % or more is drawn in red |
-| TRIAD CONSENSUS 三層決議 | CPU, memory and thermal each cast a vote: a critical node votes 否決 (reject); the resolution passes with two or more 可決 (approve) |
+| TRIAD CONSENSUS 三層決議 | CPU, memory and thermal each cast a vote: a critical node votes 否決 (reject); the resolution passes with two or more 可決 (approve). When all three reject, the emergency card is laid over the screen (see below) |
 
 State levels (`Telemetry` in `saver/Stats.swift`):
 
@@ -129,6 +129,11 @@ State levels (`Telemetry` in `saver/Stats.swift`):
 When any reading is critical the board goes into alarm: the EMERGENCY plate in the header blinks
 every half second and the screen takes on a red wash. The hex field follows the CPU only: when the
 CPU is critical its warning stripes turn red and start moving, and its label changes to 負荷限界.
+
+When all three readings are critical at once (否決 0/3) a full-screen emergency card is laid over
+the board: blinking red chevron tapes with 非常事態 plates, and the word EMERGENCY scrolling
+through a band between them. Its ground is translucent, so the board stays visible, dimmed,
+behind it. The card stays until five seconds after the readings stop being all critical.
 
 - Readings are sampled once a second with `host_processor_info`, `host_statistics64`, `sysctl`,
   `getifaddrs` and `IOPowerSources`. None of them needs special permissions. A reading that cannot be obtained shows

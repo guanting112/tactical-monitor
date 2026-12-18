@@ -58,6 +58,8 @@ struct Telemetry {
     }
     var thermalLevel: Level { thermal >= 3 ? .critical : thermal == 2 ? .caution : .nominal }
     var level: Level { max(cpuLevel, max(memLevel, thermalLevel)) }
+    /// Every reading is critical: the triad rejects 0/3.
+    var allCritical: Bool { min(cpuLevel, min(memLevel, thermalLevel)) == .critical }
 
     static let historyCount = 120
 }
@@ -274,12 +276,15 @@ final class Sampler {
 
 extension Telemetry {
     /// Synthetic telemetry for the offscreen renderer and `MONITOR_DEMO` (0 idle ... 1 overloaded).
+    /// Above 1 the readings stay at their limit and the thermal state turns critical as well, so
+    /// all three triad nodes reject.
     static func demo(stress: Double, t: Double, cores n: Int = 16) -> Telemetry {
         demo(stressAt: { _ in stress }, t: t, cores: n)
     }
 
     /// The same with a stress that changes over time, so the history charts show the change.
-    static func demo(stressAt: @escaping (Double) -> Double, t: Double, cores n: Int = 16) -> Telemetry {
+    static func demo(stressAt rawStress: @escaping (Double) -> Double, t: Double, cores n: Int = 16) -> Telemetry {
+        let stressAt = { (time: Double) -> Double in min(1, rawStress(time)) }
         let stress = stressAt(t)
         var tel = Telemetry()
         tel.valid = true
@@ -305,7 +310,7 @@ extension Telemetry {
         tel.swapUsed = stress > 0.7 ? (stress - 0.7) * 20 * gb : 0
         tel.swapTotal = stress > 0.7 ? 8 * gb : 0
         tel.pressure = stress > 0.9 ? 4 : stress > 0.7 ? 2 : 1
-        tel.thermal = stress > 0.9 ? 2 : stress > 0.6 ? 1 : 0
+        tel.thermal = rawStress(t) > 1 ? 3 : stress > 0.9 ? 2 : stress > 0.6 ? 1 : 0
         tel.boot = Date().timeIntervalSince1970 - 273_000 - t
         tel.hasBattery = true
         tel.onBattery = stress > 0.5

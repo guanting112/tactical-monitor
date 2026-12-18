@@ -48,14 +48,26 @@ final class Dashboard {
     private var calendar = Calendar(identifier: .gregorian)
     /// 0...1 strength of the red alarm wash for the compositor.
     private(set) var flash = 0.0
+    /// The emergency card stays up until this time; `cardSince` is when it last came up.
+    private var cardUntil = -1.0
+    private var cardSince = -1.0
+    /// Seconds the card stays after the last frame with every node critical, so a reading that
+    /// hovers around its limit does not make the card come and go.
+    private static let cardHold = 5.0
+    /// Opacity of the card's black ground: the board stays visible, dimmed, behind the card.
+    private static let cardVeil = 0.8
+    /// End of the power-on sequence; the card waits for it.
+    private static let powerOn = 2.3
 
     init() { calendar.timeZone = .current }
 
     // MARK: frame
 
     func draw(_ c: Canvas, t: Double, tel: Telemetry, now: Date) {
+        let prevT = lastT
         ease(t, tel)
         c.begin()
+        let card = cardUp(t, tel, since: prevT)
         let W = c.geo.w
         let m = 24.0, g = 14.0
         let full = W - 2 * m
@@ -111,6 +123,7 @@ final class Dashboard {
         appear(c, t, 11)
         triadPanel(c, R(m + wa + g + wb + g, y3, wc, h3), tel)
         c.alpha = 1
+        if card { emergencyCard(c, t) }
     }
 
     /// Panels switch on one after another with a short flicker.
@@ -862,5 +875,79 @@ final class Dashboard {
         c.fill(vr, vc.a(0.08))
         c.frame(vr, vc, 1.4)
         c.text("\(passed ? "可決" : "否決") \(approvals)/3", vr.midX, vr.midY + 4.6, .mincho, 12.5, vc, align: .center, track: 0.08)
+    }
+
+    // MARK: emergency card
+
+    /// True while the emergency card lies over the board: from the frame all three triad nodes are
+    /// critical (否決 0/3) until `cardHold` seconds after the last such frame. `prev` is the time
+    /// of the previous frame, negative on the first one.
+    private func cardUp(_ t: Double, _ tel: Telemetry, since prev: Double) -> Bool {
+        if t < prev { cardUntil = -1 }                 // the clock went back: the power-on sequence replays
+        if tel.valid && tel.allCritical {
+            if t >= cardUntil { cardSince = prev < 0 ? -1 : t }
+            cardUntil = t + Dashboard.cardHold
+        }
+        guard t < cardUntil, t >= Dashboard.powerOn else { return false }
+        // it cuts in with a short flicker, like the panels
+        let age = t - max(cardSince, Dashboard.powerOn)
+        return age >= 0.4 || h01(Int(t * 30), 977) > 0.4
+    }
+
+    /// Full-screen alarm card, modelled on the emergency look of EVA-UI's Alert Flash: blinking
+    /// chevron tapes carrying 非常事態 plates, above and below a ruled band that the word scrolls through.
+    /// Its ground is a translucent veil over the board; the tapes, plates and word are opaque.
+    private func emergencyCard(_ c: Canvas, _ t: Double) {
+        let red = Color(hex: 0xe3241b), deep = Color(hex: 0x6f0d08), orange = Color(hex: 0xff7a22)
+        let ground = Color(hex: 0x000000)
+        // the whole view, including the bars beside a design that is narrower or shorter than the screen
+        let g = c.geo
+        let x0 = -g.ox / g.k, x1 = (g.pxW - g.ox) / g.k
+        let y0 = -g.oy / g.k, y1 = (g.pxH - g.oy) / g.k
+        c.fill(R(x0, y0, x1 - x0, y1 - y0), ground.a(Dashboard.cardVeil))
+
+        // three rows: tape, band, tape
+        let rowH = 1000 / 3.1
+        let scroll = 2.5                               // seconds for the word to move on by one copy
+        let lit = (t * 2).truncatingRemainder(dividingBy: 1) < 0.5
+
+        // chevron tapes: a 160 x 80 tile repeated along the row, peaks up above the band and down below it
+        let th = rowH * 0.62, tw = th * 2, u = th / 80
+        let tile: [(Double, Double)] = [(0, 80), (80, 8), (160, 80), (128, 80), (80, 36), (32, 80)]
+        let first = g.w / 2 - tw / 2 - ((g.w / 2 - tw / 2 - x0) / tw).rounded(.up) * tw
+        // plates drift left by two of their own widths while the word passes four times
+        let size = 60.0
+        let pw = c.measure("非常事態", .mincho, size, track: 0.08) + 46, ph = 83.0, step = pw + 32
+        let drift = (t / (scroll * 2)).truncatingRemainder(dividingBy: 1) * step
+        for down in [false, true] {
+            let top = down ? 1000 - rowH : 0
+            let ty = top + (rowH - th) / 2
+            var x = first
+            while x < x1 {
+                let pts = tile.map { (x + $0.0 * u, down ? ty + th - $0.1 * u : ty + $0.1 * u) }
+                c.poly(down ? "cardTapeD" : "cardTapeU", pts, red.a(lit ? 1 : 0.06))
+                x += tw
+            }
+            var px = x0 - drift
+            while px < x1 {
+                let pr = R(px, top + (rowH - ph) / 2, pw, ph)
+                c.fill(pr, ground)
+                c.frame(pr, deep, 4.5)
+                c.frame(pr.inset(8), deep, 1.5)
+                c.text("非常事態", pr.midX + size * 0.04, pr.midY + 21.5, .mincho, size, red, align: .center, track: 0.08)
+                px += step
+            }
+        }
+
+        // the band, with the word passing through it right to left
+        c.hline(x0, x1, rowH, orange, 7)
+        c.hline(x0, x1, 1000 - rowH - 7, orange, 7)
+        let ws = 310.0
+        let period = c.measure("EMERGENCY", .bold, ws, track: -0.01) + ws * 0.28
+        var wx = x0 - (t / scroll).truncatingRemainder(dividingBy: 1) * period
+        while wx < x1 {
+            c.text("EMERGENCY", wx, 500 + ws * 0.35 + 8, .bold, ws, orange, track: -0.01)
+            wx += period
+        }
     }
 }

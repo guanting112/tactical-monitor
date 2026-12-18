@@ -5,7 +5,7 @@ import UniformTypeIdentifiers
 
 /// Offscreen renderer: writes frames of the dashboard to PNG with the same Metal pipeline as the saver.
 ///   monitor-render [--w 1512 --h 982 --scale 2] [--t 30] [--stress 0.3 --cores 16 | --live 10] [--theme mono] [--frames 3 --step 0.5] --out /path/frame
-/// `--stress` (0 idle ... 1 overloaded) draws synthetic readings; `--live [seconds]` samples this Mac
+/// `--stress` (0 idle ... 1 overloaded, above 1 for the emergency card) draws synthetic readings; `--live [seconds]` samples this Mac
 /// instead, once a second for that long (default 1).
 /// `--stress-to 1 --ramp-at 3 --ramp-over 4` moves the synthetic stress from `--stress` to that value,
 /// starting 3 s after `--t` and taking 4 s, for a sequence of frames that shows a change of state.
