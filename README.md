@@ -16,10 +16,11 @@ It turns an idle Mac into a retro anime control-room console: amber bordered pan
 seven-segment clock that changes colour with the state, mint segmented bars, a hex field, phase harmonics and a three-way consensus
 panel, all driven by live CPU, memory and network readings. Native Swift + Metal, no web view.
 
-![Tactical Monitor going from idle to full load: the console turns from green to yellow to red](docs/demo.gif)
+![Tactical Monitor going from idle to full load: the console turns from green to yellow to red, then the emergency card comes up](docs/demo.gif)
 
 *From idle to full load: the clock, the cores and the consensus panel go from green through
-yellow to red, and the alarm starts.* (Synthetic readings, drawn by the saver's own renderer.)
+yellow to red, and the alarm starts. When all three consensus nodes reject, the emergency card
+comes up over the board.* (Synthetic readings, drawn by the saver's own renderer.)
 
 ![Tactical Monitor in its nominal state](docs/screenshot.png)
 

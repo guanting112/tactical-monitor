@@ -5,7 +5,7 @@
 #   ./build.sh preview         build and open it in a window (MONITOR_DEMO=0..1 shows synthetic readings)
 #   ./build.sh render [args]   build the offscreen PNG renderer and run it (see tools/render.swift)
 #   ./build.sh cover           redraw docs/cover.png, the repository cover (see tools/cover.swift)
-#   ./build.sh gif             redraw docs/demo.gif, the idle-to-overload animation (needs ffmpeg)
+#   ./build.sh gif             redraw docs/demo.gif, the idle-to-emergency animation (needs ffmpeg)
 #   ./build.sh release         build a universal (arm64 + x86_64) saver and zip it as dist/TacticalMonitor-<version>.zip
 set -euo pipefail
 cd "$(dirname "$0")"
@@ -68,9 +68,9 @@ case "${1:-}" in
     swiftc "${FLAGS[@]}" -module-name MonitorRender -framework IOKit -o "$DIST/monitor-render" "${ENGINE[@]}" tools/render.swift
     rm -rf "$DIST/gif"
     mkdir -p "$DIST/gif"
-    # 14 s at 10 frames a second: 3 s idle, 5 s of rising load, then the alarm
+    # 16 s at 10 frames a second: 3 s idle, 5 s of rising load, the alarm, then from 11 s the emergency card
     "$DIST/monitor-render" --w 960 --h 624 --scale 1 --t 40 --stress 0.06 --stress-to 1 --ramp-at 3 --ramp-over 5 \
-      --frames 140 --step 0.1 --out "$DIST/gif/f" >/dev/null
+      --then-to 1.1 --then-at 10.9 --frames 160 --step 0.1 --out "$DIST/gif/f" >/dev/null
     ffmpeg -v error -y -framerate 10 -i "$DIST/gif/f-%03d.png" -filter_complex \
       "[0:v]split[a][b];[a]palettegen=max_colors=128:stats_mode=diff[p];[b][p]paletteuse=dither=bayer:bayer_scale=4:diff_mode=rectangle" \
       docs/demo.gif

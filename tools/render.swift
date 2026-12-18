@@ -9,6 +9,7 @@ import UniformTypeIdentifiers
 /// instead, once a second for that long (default 1).
 /// `--stress-to 1 --ramp-at 3 --ramp-over 4` moves the synthetic stress from `--stress` to that value,
 /// starting 3 s after `--t` and taking 4 s, for a sequence of frames that shows a change of state.
+/// `--then-to 1.1 --then-at 11` moves it on to a third value 11 s after `--t` (`--then-over`, default 0.1 s).
 @main
 struct RenderCLI {
     static func main() {
@@ -31,8 +32,11 @@ struct RenderCLI {
         let cores = Int(opts["cores"] ?? "") ?? 16
         let stressTo = Double(opts["stress-to"] ?? "") ?? stress
         let rampAt = t0 + (Double(opts["ramp-at"] ?? "") ?? 0), rampOver = max(0.001, Double(opts["ramp-over"] ?? "") ?? 1)
+        let thenTo = Double(opts["then-to"] ?? "") ?? stressTo
+        let thenAt = t0 + (Double(opts["then-at"] ?? "") ?? 0), thenOver = max(0.001, Double(opts["then-over"] ?? "") ?? 0.1)
         let stressAt = { (time: Double) -> Double in
             stress + (stressTo - stress) * min(1, max(0, (time - rampAt) / rampOver))
+                + (thenTo - stressTo) * min(1, max(0, (time - thenAt) / thenOver))
         }
 
         let geo = Geometry(width: w, height: h, scale: scale)
