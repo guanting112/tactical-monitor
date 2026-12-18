@@ -45,7 +45,7 @@ The cover, the screenshots in the README and the thumbnails shown in System Sett
 
 ```sh
 ./build.sh cover                                                  # -> docs/cover.png
-./build.sh gif                                                    # -> docs/demo.gif (needs ffmpeg)
+./build.sh gif                                                    # -> docs/demo.gif and docs/demo-emergency.gif (needs ffmpeg)
 ./build.sh render --scale 1 --stress 0.3 --out docs/screenshot
 ./build.sh render --scale 1 --stress 1 --out docs/screenshot-alarm
 ./build.sh render --scale 1 --stress 0.3 --theme mono --out docs/screenshot-mono

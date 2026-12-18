@@ -28,6 +28,10 @@ When the system is overloaded the whole board goes into alarm:
 
 ![Tactical Monitor in its alarm state](docs/screenshot-alarm.png)
 
+When CPU, memory and thermal are all critical at once, the emergency card (非常事態) comes up over the board:
+
+![The emergency card: blinking red chevron tapes with 非常事態 plates, and the word EMERGENCY scrolling across the dimmed board](docs/demo-emergency.gif)
+
 **UI reference:** the interface design is based on [EVA-UI](https://www.ff.bio/ui/evangelion)
 (<https://www.ff.bio/ui/evangelion>), specifically its Original theme: the palette, typography and
 component styling all follow it. Only the visual style is borrowed; nothing on screen uses
